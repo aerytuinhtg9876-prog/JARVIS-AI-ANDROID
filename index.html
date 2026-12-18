@@ -169,7 +169,7 @@ function runLocalCommand(raw){
  if(wm){if(window.AndroidAudio)AndroidAudio.sendWhatsAppToContact(wm[1].trim(),wm[2].trim());say('WhatsApp में संदेश तैयार है। स्क्रीन पर जाँचकर Send दबाएँ।');return true}
  const yp=/(?:youtube|यूट्यूब)\s+(?:par|पर)\s+(.+?)\s+(?:chalao|चलाओ|bajao|बजाओ|play करो)/i.exec(q);
  if(yp){if(window.AndroidAudio)AndroidAudio.openYoutubeSearch(yp[1].trim());say('YouTube पर '+yp[1].trim()+' खोज रहा हूँ।');return true}
- const cm=/(?:click|tap|क्लिक करो|दबाओ)\\s+(.+)/i.exec(q);
+ const cm=/(?:click|tap|क्लिक करो|दबाओ)\s+(.+)/i.exec(q);
  if(cm){if(window.AndroidAudio)AndroidAudio.performPhoneAction(cm[1].trim());say(cm[1]+' पर क्लिक करने की कोशिश कर रहा हूँ।');return true}
  const gm=/(back|home|recents|scroll|स्क्रोल|पीछे|होम|recent apps)/i.exec(q);
  if(gm){const t=gm[1].toLowerCase();const act=/back|पीछे/.test(t)?'back':/home|होम/.test(t)?'home':/recent/.test(t)?'recents':'scroll';phoneAction(act);say(act+' action चला रहा हूँ।');return true}
