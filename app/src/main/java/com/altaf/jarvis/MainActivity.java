@@ -7,6 +7,10 @@ import android.content.Intent;
 import android.net.Uri;
 import android.provider.Settings;
 import android.media.AudioAttributes;
+import android.media.AudioManager;
+import android.media.audiofx.AcousticEchoCanceler;
+import android.media.audiofx.NoiseSuppressor;
+import android.media.audiofx.AutomaticGainControl;
 import android.media.AudioFormat;
 import android.media.AudioRecord;
 import android.media.AudioTrack;
@@ -25,12 +29,19 @@ public class MainActivity extends Activity {
     private WebView webView;
     private AudioRecord audioRecord;
     private AudioTrack audioTrack;
+    private AudioManager audioManager;
+    private AcousticEchoCanceler echoCanceler;
+    private NoiseSuppressor noiseSuppressor;
+    private AutomaticGainControl gainControl;
+    private int previousAudioMode = AudioManager.MODE_NORMAL;
+    private boolean previousSpeakerphone = false;
     private Thread recordingThread;
     private final AtomicBoolean recording = new AtomicBoolean(false);
     private boolean waitingForPermission = false;
 
     @Override protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
+        audioManager = (AudioManager) getSystemService(AUDIO_SERVICE);
         getWindow().setStatusBarColor(android.graphics.Color.rgb(5, 11, 21));
         getWindow().setNavigationBarColor(android.graphics.Color.rgb(5, 11, 21));
         webView = new WebView(this);
@@ -163,15 +174,25 @@ public class MainActivity extends Activity {
         int min = AudioRecord.getMinBufferSize(INPUT_RATE, AudioFormat.CHANNEL_IN_MONO, AudioFormat.ENCODING_PCM_16BIT);
         if (min <= 0) { sendJs("window.onNativeAudioError && window.onNativeAudioError('Microphone is unavailable on this device');"); return; }
         try {
-            audioRecord = new AudioRecord(MediaRecorder.AudioSource.VOICE_RECOGNITION, INPUT_RATE,
+            previousAudioMode = audioManager.getMode();
+            previousSpeakerphone = audioManager.isSpeakerphoneOn();
+            audioManager.setMode(AudioManager.MODE_IN_COMMUNICATION);
+            audioManager.setSpeakerphoneOn(true);
+            audioRecord = new AudioRecord(MediaRecorder.AudioSource.VOICE_COMMUNICATION, INPUT_RATE,
                     AudioFormat.CHANNEL_IN_MONO, AudioFormat.ENCODING_PCM_16BIT, Math.max(min, 4096));
+            if (audioRecord.getState() != AudioRecord.STATE_INITIALIZED) throw new IllegalStateException("AudioRecord initialization failed");
+            int sessionId = audioRecord.getAudioSessionId();
+            try { if (AcousticEchoCanceler.isAvailable()) { echoCanceler = AcousticEchoCanceler.create(sessionId); if (echoCanceler != null) echoCanceler.setEnabled(true); } } catch (Exception ignored) { }
+            try { if (NoiseSuppressor.isAvailable()) { noiseSuppressor = NoiseSuppressor.create(sessionId); if (noiseSuppressor != null) noiseSuppressor.setEnabled(true); } } catch (Exception ignored) { }
+            try { if (AutomaticGainControl.isAvailable()) { gainControl = AutomaticGainControl.create(sessionId); if (gainControl != null) gainControl.setEnabled(true); } } catch (Exception ignored) { }
             audioRecord.startRecording();
+            if (audioRecord.getRecordingState() != AudioRecord.RECORDSTATE_RECORDING) throw new IllegalStateException("Microphone did not enter recording state");
             recording.set(true);
             sendJs("window.onNativeMicReady && window.onNativeMicReady();");
             recordingThread = new Thread(() -> {
-                byte[] buffer = new byte[2048];
+                byte[] buffer = new byte[1280]; // 40 ms of mono PCM16 at 16 kHz
                 while (recording.get()) {
-                    int count = audioRecord.read(buffer, 0, buffer.length);
+                    int count = audioRecord.read(buffer, 0, buffer.length, AudioRecord.READ_BLOCKING);
                     if (count > 0) {
                         byte[] frame = new byte[count];
                         System.arraycopy(buffer, 0, frame, 0, count);
@@ -193,7 +214,7 @@ public class MainActivity extends Activity {
         if (min <= 0) return;
         audioTrack = new AudioTrack.Builder()
                 .setAudioAttributes(new AudioAttributes.Builder()
-                        .setUsage(AudioAttributes.USAGE_MEDIA)
+                        .setUsage(AudioAttributes.USAGE_VOICE_COMMUNICATION)
                         .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH).build())
                 .setAudioFormat(new AudioFormat.Builder().setSampleRate(OUTPUT_RATE)
                         .setChannelMask(AudioFormat.CHANNEL_OUT_MONO)
@@ -204,14 +225,27 @@ public class MainActivity extends Activity {
 
     private void stopAudioCapture() {
         recording.set(false);
-        try {
-            if (audioRecord != null) {
-                if (audioRecord.getRecordingState() == AudioRecord.RECORDSTATE_RECORDING) audioRecord.stop();
-                audioRecord.release();
-            }
-        } catch (Exception ignored) { }
+        AudioRecord recorder = audioRecord;
+        Thread reader = recordingThread;
         audioRecord = null;
         recordingThread = null;
+        try {
+            if (recorder != null && recorder.getRecordingState() == AudioRecord.RECORDSTATE_RECORDING) recorder.stop();
+        } catch (Exception ignored) { }
+        if (reader != null && reader != Thread.currentThread()) {
+            try { reader.join(250); } catch (InterruptedException e) { Thread.currentThread().interrupt(); }
+        }
+        try { if (recorder != null) recorder.release(); } catch (Exception ignored) { }
+        try { if (echoCanceler != null) echoCanceler.release(); } catch (Exception ignored) { }
+        try { if (noiseSuppressor != null) noiseSuppressor.release(); } catch (Exception ignored) { }
+        try { if (gainControl != null) gainControl.release(); } catch (Exception ignored) { }
+        echoCanceler = null; noiseSuppressor = null; gainControl = null;
+        try {
+            if (audioManager != null) {
+                audioManager.setSpeakerphoneOn(previousSpeakerphone);
+                audioManager.setMode(previousAudioMode);
+            }
+        } catch (Exception ignored) { }
     }
 
     private void sendJs(String script) {
