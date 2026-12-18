@@ -3,6 +3,9 @@ package com.altaf.jarvis;
 import android.Manifest;
 import android.app.Activity;
 import android.content.pm.PackageManager;
+import android.content.Intent;
+import android.net.Uri;
+import android.provider.Settings;
 import android.media.AudioAttributes;
 import android.media.AudioFormat;
 import android.media.AudioRecord;
@@ -66,6 +69,87 @@ public class MainActivity extends Activity {
             synchronized (MainActivity.this) {
                 if (audioTrack != null) { audioTrack.pause(); audioTrack.flush(); }
             }
+        }
+
+        @JavascriptInterface public void openYoutubeSearch(String query) {
+            runOnUiThread(() -> {
+                String q = query == null ? "" : query.trim();
+                Intent intent = new Intent(Intent.ACTION_VIEW, Uri.parse("https://www.youtube.com/results?search_query=" + Uri.encode(q)));
+                intent.setPackage("com.google.android.youtube");
+                try { startActivity(intent); }
+                catch (Exception e) {
+                    intent.setPackage(null);
+                    try { startActivity(intent); } catch (Exception ignored) { sendJs("window.onNativeActionResult && window.onNativeActionResult('YouTube could not be opened');"); }
+                }
+            });
+        }
+        @JavascriptInterface public void openWhatsApp(String phone, String message) {
+            runOnUiThread(() -> {
+                String number = phone == null ? "" : phone.replaceAll("[^0-9]", "");
+                String text = message == null ? "" : message;
+                if (number.length() < 10 || number.length() > 15 || text.trim().isEmpty()) {
+                    sendJs("window.onNativeActionResult && window.onNativeActionResult('WhatsApp needs a valid phone number and message');");
+                    return;
+                }
+                Intent intent = new Intent(Intent.ACTION_VIEW, Uri.parse("https://wa.me/" + number + "?text=" + Uri.encode(text)));
+                try { startActivity(intent); }
+                catch (Exception e) { sendJs("window.onNativeActionResult && window.onNativeActionResult('WhatsApp could not be opened');"); }
+            });
+        }
+        @JavascriptInterface public void openApp(String appName) {
+            runOnUiThread(() -> {
+                String key = appName == null ? "" : appName.toLowerCase().trim();
+                String packageName = null;
+                String fallback = null;
+                switch (key) {
+                    case "youtube": packageName = "com.google.android.youtube"; fallback = "https://www.youtube.com"; break;
+                    case "whatsapp": packageName = "com.whatsapp"; fallback = "https://www.whatsapp.com"; break;
+                    case "chrome": packageName = "com.android.chrome"; fallback = "https://www.google.com"; break;
+                    case "maps": packageName = "com.google.android.apps.maps"; fallback = "https://maps.google.com"; break;
+                    case "camera": packageName = "com.android.camera"; break;
+                    case "gmail": packageName = "com.google.android.gm"; fallback = "https://mail.google.com"; break;
+                    case "instagram": packageName = "com.instagram.android"; fallback = "https://www.instagram.com"; break;
+                    case "facebook": packageName = "com.facebook.katana"; fallback = "https://www.facebook.com"; break;
+                    case "playstore": packageName = "com.android.vending"; fallback = "https://play.google.com/store"; break;
+                    case "settings": startActivity(new Intent(Settings.ACTION_SETTINGS)); return;
+                    case "phone": startActivity(new Intent(Intent.ACTION_DIAL)); return;
+                    case "messages": startActivity(new Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_APP_MESSAGING)); return;
+                    default: sendJs("window.onNativeActionResult && window.onNativeActionResult('This app is not in the allowed quick-launch list yet');"); return;
+                }
+                try {
+                    Intent launch = getPackageManager().getLaunchIntentForPackage(packageName);
+                    if (launch != null) startActivity(launch);
+                    else if (fallback != null) startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(fallback)));
+                    else sendJs("window.onNativeActionResult && window.onNativeActionResult('App is not installed');");
+                } catch (Exception e) {
+                    if (fallback != null) {
+                        try { startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(fallback))); }
+                        catch (Exception ignored) { sendJs("window.onNativeActionResult && window.onNativeActionResult('Could not open app');"); }
+                    } else sendJs("window.onNativeActionResult && window.onNativeActionResult('Could not open app');");
+                }
+            });
+        }
+        @JavascriptInterface public void openSystemSettings(String section) {
+            runOnUiThread(() -> {
+                String key = section == null ? "" : section.toLowerCase().trim();
+                Intent intent;
+                if ("wifi".equals(key)) intent = new Intent(Settings.ACTION_WIFI_SETTINGS);
+                else if ("bluetooth".equals(key)) intent = new Intent(Settings.ACTION_BLUETOOTH_SETTINGS);
+                else if ("display".equals(key)) intent = new Intent(Settings.ACTION_DISPLAY_SETTINGS);
+                else if ("sound".equals(key)) intent = new Intent(Settings.ACTION_SOUND_SETTINGS);
+                else if ("battery".equals(key)) intent = new Intent(Settings.ACTION_BATTERY_SAVER_SETTINGS);
+                else intent = new Intent(Settings.ACTION_SETTINGS);
+                try { startActivity(intent); }
+                catch (Exception e) { sendJs("window.onNativeActionResult && window.onNativeActionResult('Could not open system settings');"); }
+            });
+        }
+        @JavascriptInterface public void dialNumber(String phone) {
+            runOnUiThread(() -> {
+                String number = phone == null ? "" : phone.replaceAll("[^0-9+]", "");
+                if (number.isEmpty()) return;
+                try { startActivity(new Intent(Intent.ACTION_DIAL, Uri.parse("tel:" + Uri.encode(number)))); }
+                catch (Exception e) { sendJs("window.onNativeActionResult && window.onNativeActionResult('Dialer could not be opened');"); }
+            });
         }
     }
 
