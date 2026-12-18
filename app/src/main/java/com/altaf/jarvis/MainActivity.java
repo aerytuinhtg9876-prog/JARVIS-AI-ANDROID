@@ -102,6 +102,7 @@ public class MainActivity extends Activity {
                     intent.setPackage(null);
                     try { startActivity(intent); } catch (Exception ignored) { sendJs("window.onNativeActionResult && window.onNativeActionResult('YouTube could not be opened');"); }
                 }
+                if (webView != null) webView.postDelayed(() -> JarvisAccessibilityService.clickFirstYouTubeVideo(), 2200);
             });
         }
         @JavascriptInterface public void openWhatsApp(String phone, String message) {
