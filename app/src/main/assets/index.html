@@ -88,24 +88,49 @@ body:before{content:"";position:fixed;inset:0;pointer-events:none;opacity:.16;ba
 <div class="toast" id="toast" role="status"></div>
 <script>
 const $=id=>document.getElementById(id);
-const settingsModal=$('settingsModal');let apiKey=localStorage.getItem('jarvisGeminiApiKey')||'',liveSocket=null,liveReady=false,micActive=false,outputTranscript='',inputTranscript='';
-function saveGeminiApiKey(){
- const field=$('geminiKeyInput'),status=$('settingsStatus');
+const settingsModal=$('settingsModal');
+function readSavedGeminiKey(){
+ try{if(window.AndroidAudio&&typeof AndroidAudio.getGeminiApiKey==='function'){const nativeKey=AndroidAudio.getGeminiApiKey();if(nativeKey)return nativeKey}}catch(e){}
+ try{return localStorage.getItem('jarvisGeminiApiKey')||''}catch(e){return ''}
+}
+let apiKey=readSavedGeminiKey(),liveSocket=null,liveReady=false,micActive=false,outputTranscript='',inputTranscript='';
+async function saveGeminiApiKey(){
+ const field=$('geminiKeyInput'),status=$('settingsStatus'),button=$('saveGeminiKey');
  const candidate=(field.value||'').trim();
- if(!candidate){status.textContent='Please paste your Gemini API key first.';field.focus();return}
- if(!/^AIza[0-9A-Za-z_-]{20,}$/.test(candidate)){status.textContent='This key format does not look like a Google Gemini API key. Check the copied key.';field.focus();return}
+ if(!candidate){status.textContent='पहले Gemini API Key डालें।';field.focus();return}
+ if(!candidate.startsWith('AIza')||candidate.length<25){status.textContent='यह Gemini API Key सही नहीं लग रही। Google से पूरी API Key कॉपी करके डालें।';field.focus();return}
+ button.disabled=true;button.textContent='Saving…';status.textContent='API Key सेव हो रही है…';
  try{
-  localStorage.setItem('jarvisGeminiApiKey',candidate);
-  const stored=localStorage.getItem('jarvisGeminiApiKey');
-  if(stored!==candidate)throw new Error('Key verification failed');
+  let stored='';
+  if(window.AndroidAudio&&typeof AndroidAudio.saveGeminiApiKey==='function'){
+   if(!AndroidAudio.saveGeminiApiKey(candidate))throw new Error('फोन में API Key सेव नहीं हो पाई।');
+   stored=AndroidAudio.getGeminiApiKey()||'';
+  }else{
+   localStorage.setItem('jarvisGeminiApiKey',candidate);
+   stored=localStorage.getItem('jarvisGeminiApiKey')||'';
+  }
+  if(stored!==candidate)throw new Error('सेव की पुष्टि नहीं हो पाई।');
   apiKey=stored;
-  if(liveSocket){try{liveSocket.close()}catch(e){}liveSocket=null;liveReady=false}
   field.value='';
-  field.placeholder='API key saved securely on this device';
-  status.textContent='API KEY SAVED ✓ You can now connect to Gemini Live.';
-  toast('Gemini API key saved.');
+  field.placeholder='API Key इस फोन में सेव है';
+  status.textContent='API KEY SAVED ✓ अब Gemini से कनेक्ट हो रहा है…';
+  toast('API Key सेव हो गई। कनेक्ट हो रहा है…');
+  if(liveSocket){try{liveSocket.close()}catch(e){}liveSocket=null;liveReady=false}
+  await connectGemini();
+  settingsModal.classList.remove('open');
+  setStatus('Gemini कनेक्ट हो गया। माइक्रोफोन शुरू हो रहा है…');
+  if(window.AndroidAudio)AndroidAudio.startRecording();
+  else throw new Error('फोन का माइक्रोफोन ब्रिज उपलब्ध नहीं है।');
  }catch(error){
-  status.textContent='Could not save API key on this device. Please reopen the app and try again.';
+  if(apiKey===candidate){
+   status.textContent='API Key सेव हो गई है, लेकिन कनेक्शन शुरू नहीं हुआ: '+(error.message||'कनेक्शन त्रुटि');
+   toast('Key सेव है; कनेक्शन में समस्या है।');
+  }else{
+   status.textContent=error.message||'API Key सेव नहीं हो पाई।';
+   toast('API Key सेव नहीं हुई।');
+  }
+ }finally{
+  button.disabled=false;button.textContent='Save & Connect';
  }
 }
 $('saveGeminiKey').addEventListener('click',saveGeminiApiKey);
