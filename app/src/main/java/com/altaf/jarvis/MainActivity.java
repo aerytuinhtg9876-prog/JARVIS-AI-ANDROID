@@ -13,7 +13,6 @@ import android.webkit.JavascriptInterface;
 import android.webkit.WebChromeClient;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
-import android.widget.Toast;
 import java.util.ArrayList;
 import java.util.Locale;
 
@@ -54,7 +53,7 @@ public class MainActivity extends Activity {
         public void speak(String text) {
             runOnUiThread(() -> {
                 if (textToSpeech != null && text != null && !text.trim().isEmpty()) {
-                    Locale language = text.matches("(?s).*[\\\\u0900-\\\\u097F].*") ? new Locale("hi", "IN") : Locale.US;
+                    boolean hindiText = text.codePoints().anyMatch(codePoint -> codePoint >= 0x0900 && codePoint <= 0x097F);\n                    Locale language = hindiText ? new Locale("hi", "IN") : Locale.US;
                     textToSpeech.setLanguage(language);
                     textToSpeech.speak(text, TextToSpeech.QUEUE_FLUSH, null, "jarvis_reply");
                 }
