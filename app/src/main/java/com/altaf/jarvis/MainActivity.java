@@ -181,6 +181,12 @@ public class MainActivity extends Activity {
             boolean accessibility = JarvisAccessibilityService.isEnabled();
             return "{\\"accessibility\\":"+accessibility+",\\"overlay\\":"+overlay+",\\"contacts\\":"+contacts+",\\"mic\\":"+mic+"}";
         }
+        @JavascriptInterface public void tapScreen(float x, float y) {
+            runOnUiThread(() -> {
+                boolean ok = JarvisAccessibilityService.tap(x, y);
+                sendJs("window.onNativeActionResult && window.onNativeActionResult(" + (ok ? "'Tap gesture sent'" : "'Gesture नहीं चला। Accessibility permission और Android version जाँचें।'") + ");");
+            });
+        }
         @JavascriptInterface public void performPhoneAction(String action) {
             runOnUiThread(() -> {
                 String a = action == null ? "" : action.toLowerCase().trim();
@@ -339,6 +345,7 @@ public class MainActivity extends Activity {
 
     @Override public void onRequestPermissionsResult(int requestCode, String[] permissions, int[] grantResults) {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults);
+        if (requestCode == 42) { sendJs("window.refreshPhonePermissions && window.refreshPhonePermissions();"); return; }
         if (requestCode == AUDIO_PERMISSION_REQUEST) {
             if (grantResults.length > 0 && grantResults[0] == PackageManager.PERMISSION_GRANTED && waitingForPermission) {
                 waitingForPermission = false;
