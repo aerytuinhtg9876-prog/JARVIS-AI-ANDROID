@@ -23,7 +23,7 @@ body:before{content:"";position:fixed;inset:0;pointer-events:none;opacity:.16;ba
 .info-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}.info{background:rgba(9,25,41,.75);border:1px solid rgba(104,211,239,.12);border-radius:13px;padding:12px}.info small{display:block;color:var(--muted);font-size:9px;letter-spacing:1.2px;text-transform:uppercase}.info strong{display:block;font-size:14px;margin-top:6px;font-weight:600}
 .footer{text-align:center;color:#607b90;font-size:9px;letter-spacing:1.4px;margin:22px 0 5px}.toast{position:fixed;bottom:20px;left:50%;transform:translate(-50%,20px);opacity:0;pointer-events:none;background:#12334a;border:1px solid rgba(72,231,255,.45);color:#eafaff;border-radius:12px;padding:11px 15px;font-size:12px;transition:.25s;z-index:9;max-width:90%;text-align:center}.toast.show{opacity:1;transform:translate(-50%,0)}
 @media(max-width:360px){.app{padding:17px 13px}.core-wrap{transform:scale(.9);margin-top:-5px;margin-bottom:-2px}.quick-grid{gap:6px}.quick{padding:10px 3px}.quick span:last-child{font-size:8px}}
-</style>
+.phone-control{border:1px solid rgba(72,231,255,.3);background:linear-gradient(145deg,rgba(14,42,62,.96),rgba(7,18,32,.96));border-radius:16px;padding:14px;margin:14px 0}.permission-row{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:9px 0;border-bottom:1px solid rgba(104,211,239,.12);font-size:12px}.permission-state{font-size:10px;color:#d9b978}.permission-state.granted{color:#51efb2}.permission-actions{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:12px}.permission-actions button,.control-actions button{border:1px solid rgba(72,231,255,.35);background:#0e3449;color:#bdefff;border-radius:10px;padding:10px;font-size:11px}.control-actions{display:flex;flex-wrap:wrap;gap:7px;margin-top:10px}.control-actions button{flex:1;min-width:65px}.permission-help{font-size:10px;color:var(--muted);line-height:1.5;margin-top:10px}</style>
 </head>
 <body>
 <main class="app">
@@ -72,6 +72,19 @@ body:before{content:"";position:fixed;inset:0;pointer-events:none;opacity:.16;ba
  <div class="panel-head"><div class="panel-title">Talk to JARVIS</div><div class="panel-tag">GEMINI LIVE AUDIO</div></div>
  <div class="chat" id="chat" aria-live="polite"><div class="bubble bot">Hello. I'm JARVIS. I can open quick links, tell you the time, and respond to simple commands. What shall we do?</div></div>
  <form class="chat-form" id="chatForm"><input class="chat-input" id="chatInput" autocomplete="off" placeholder="Type a command..." aria-label="Type a command"><button class="send" aria-label="Send message">➤</button></form>
+</section>
+<section class="phone-control" id="phoneControl">
+ <div class="panel-head"><div class="panel-title">Phone Control Permissions</div><div class="panel-tag">DEVICE ACCESS</div></div>
+ <div class="permission-row"><span>Accessibility Service</span><strong class="permission-state" id="permAccessibility">Pending</strong></div>
+ <div class="permission-row"><span>Display over other apps</span><strong class="permission-state" id="permOverlay">Pending</strong></div>
+ <div class="permission-row"><span>Contacts</span><strong class="permission-state" id="permContacts">Pending</strong></div>
+ <div class="permission-row"><span>Microphone</span><strong class="permission-state" id="permMic">Pending</strong></div>
+ <div class="permission-actions">
+  <button type="button" onclick="openJarvisAccessibility()">Enable Accessibility</button><button type="button" onclick="openJarvisOverlay()">Overlay Permission</button>
+  <button type="button" onclick="requestJarvisContacts()">Allow Contacts</button><button type="button" onclick="refreshPhonePermissions()">Refresh Status</button>
+ </div>
+ <div class="control-actions"><button type="button" onclick="phoneAction('back')">Back</button><button type="button" onclick="phoneAction('home')">Home</button><button type="button" onclick="phoneAction('recents')">Recents</button><button type="button" onclick="phoneAction('scroll')">Scroll</button><button type="button" onclick="phoneAction('scroll up')">Scroll Up</button></div>
+ <div class="permission-help">Accessibility चालू करने के बाद Refresh Status दबाएँ। WhatsApp संदेश भेजने से पहले आपको Send दबाना होगा।</div>
 </section>
 <section class="panel">
  <div class="panel-head"><div class="panel-title">System overview</div><div class="panel-tag">LIVE</div></div>
@@ -143,8 +156,23 @@ function connectGemini(){return new Promise((resolve,reject)=>{if(!apiKey){rejec
 function sendAudio(base64){if(liveSocket&&liveReady&&liveSocket.readyState===WebSocket.OPEN)liveSocket.send(JSON.stringify({realtimeInput:{audio:{mimeType:'audio/pcm;rate=16000',data:base64}}}))}window.onNativeAudioChunk=base64=>{if(micActive)sendAudio(base64)};window.onNativeMicReady=()=>{micActive=true;$('micButton').classList.add('listening');$('core').classList.add('listening');$('systemStatus').textContent='LISTENING TO YOU';setStatus('Phone microphone is streaming to Gemini Live. Speak naturally.')};window.onNativeAudioError=message=>{setStatus(message);micActive=false;$('micButton').classList.remove('listening');$('core').classList.remove('listening')};
 let micStarting=false;async function startMicrophone(){if(micActive){stopMicrophone();return}if(micStarting)return;micStarting=true;try{apiKey=readSavedGeminiKey()||apiKey;if(!apiKey)throw new Error('Settings में Gemini API Key सेव करें, फिर माइक दबाएँ।');if(!window.AndroidAudio)throw new Error('Native microphone bridge is missing. Rebuild the APK.');setStatus('Connecting directly to Gemini Live…');await connectGemini();setStatus('Starting phone microphone…');AndroidAudio.startRecording()}catch(error){setStatus(error.message||'Could not start microphone.');toast(error.message||'Microphone error')}finally{micStarting=false}}
 function stopMicrophone(){micActive=false;if(window.AndroidAudio){AndroidAudio.stopRecording();AndroidAudio.stopPlayback()}if(liveSocket&&liveReady)liveSocket.send(JSON.stringify({realtimeInput:{audioStreamEnd:true}}));$('micButton').classList.remove('listening');$('core').classList.remove('listening');$('systemStatus').textContent='GEMINI LIVE READY';setStatus('Microphone off. Gemini connection is ready.')}$('micButton').addEventListener('click',startMicrophone);
+function refreshPhonePermissions(){try{const s=JSON.parse(AndroidAudio.getPhoneControlStatus());[['Accessibility','accessibility'],['Overlay','overlay'],['Contacts','contacts'],['Mic','mic']].forEach(([label,key])=>{const el=$('perm'+label);if(el){el.textContent=s[key]?'Granted':'Pending';el.classList.toggle('granted',!!s[key])}})}catch(e){toast('Native Phone Control bridge unavailable. Update APK.')}}
+function openJarvisAccessibility(){if(window.AndroidAudio)AndroidAudio.openAccessibilitySettings()}
+function openJarvisOverlay(){if(window.AndroidAudio)AndroidAudio.openOverlaySettings()}
+function requestJarvisContacts(){if(window.AndroidAudio)AndroidAudio.requestContactsPermission()}
+function phoneAction(action){if(window.AndroidAudio)AndroidAudio.performPhoneAction(action);else toast('Phone Control bridge unavailable')}
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)refreshPhonePermissions()});setTimeout(refreshPhonePermissions,500);
 function runLocalCommand(raw){
  const q=raw.trim(),n=q.toLowerCase();
+ const wm=/(?:whatsapp|व्हाट्स.?एप)\s+(?:par|पर)\s+(.+?)\s+(?:ko|को)\s+(?:message|मैसेज|संदेश)\s+(.+)/i.exec(q);
+ if(wm){if(window.AndroidAudio)AndroidAudio.sendWhatsAppToContact(wm[1].trim(),wm[2].trim());say('WhatsApp में संदेश तैयार है। स्क्रीन पर जाँचकर Send दबाएँ।');return true}
+ const yp=/(?:youtube|यूट्यूब)\s+(?:par|पर)\s+(.+?)\s+(?:chalao|चलाओ|bajao|बजाओ|play करो)/i.exec(q);
+ if(yp){if(window.AndroidAudio)AndroidAudio.openYoutubeSearch(yp[1].trim());say('YouTube पर '+yp[1].trim()+' खोज रहा हूँ।');return true}
+ const gm=/(back|home|recents|scroll|स्क्रोल|पीछे|होम|recent apps)/i.exec(q);
+ if(gm){const t=gm[1].toLowerCase();const act=/back|पीछे/.test(t)?'back':/home|होम/.test(t)?'home':/recent/.test(t)?'recents':'scroll';phoneAction(act);say(act+' action चला रहा हूँ।');return true}
+ const ao=/(?:open|खोलो|खोल दो|चालू करो)\s+(.+)/i.exec(q);
+ if(ao&&window.AndroidAudio){AndroidAudio.launchInstalledApp(ao[1].trim());say(ao[1]+' खोल रहा हूँ।');return true}
+
  const say=m=>{addBubble(m,'bot');setStatus(m)};
  if(/whatsapp|व्हाट्स.?एप/.test(n)){
   const msgWord=/(?:message|msg|मैसेज|संदेश)/i.exec(q);
