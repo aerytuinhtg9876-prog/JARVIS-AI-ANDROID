@@ -179,7 +179,7 @@ public class MainActivity extends Activity {
             boolean mic = checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED;
             boolean overlay = android.os.Build.VERSION.SDK_INT < 23 || Settings.canDrawOverlays(MainActivity.this);
             boolean accessibility = JarvisAccessibilityService.isEnabled();
-            return "{\\"accessibility\\":"+accessibility+",\\"overlay\\":"+overlay+",\\"contacts\\":"+contacts+",\\"mic\\":"+mic+"}";
+            return "{\"accessibility\":"+accessibility+",\"overlay\":"+overlay+",\"contacts\":"+contacts+",\"mic\":"+mic+"}";
         }
         @JavascriptInterface public void tapScreen(float x, float y) {
             runOnUiThread(() -> {
