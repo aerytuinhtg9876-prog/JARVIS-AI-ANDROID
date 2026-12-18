@@ -85,16 +85,7 @@ const chat=$('chat');
 function toast(message){const el=$('toast');el.textContent=message;el.classList.add('show');clearTimeout(toast.timer);toast.timer=setTimeout(()=>el.classList.remove('show'),2600)}
 function addBubble(message,who='bot'){const b=document.createElement('div');b.className='bubble '+who;b.textContent=message;chat.appendChild(b);chat.scrollTop=chat.scrollHeight}
 function openLink(url){window.open(url,'_blank','noopener,noreferrer')}
-function handleCommand(raw){const q=raw.trim();if(!q)return;addBubble(q,'user');const s=q.toLowerCase();let reply='I heard you. This starter version can handle simple commands; connect an AI service to unlock full conversational intelligence.';
-if(/\b(time|clock)\b/.test(s)){reply='The current time is '+new Date().toLocaleTimeString([], {hour:'2-digit',minute:'2-digit'})+'.'}
-else if(/\b(date|today|day)\b/.test(s)){reply='Today is '+new Date().toLocaleDateString([], {weekday:'long',day:'numeric',month:'long',year:'numeric'})+'.'}
-else if(s.includes('youtube')){openLink('https://www.youtube.com');reply='Opening YouTube in a new tab.'}
-else if(s.includes('google')||s.includes('search')){const term=q.replace(/^(jarvis[, ]*)?(search|google)\s*/i,'').trim();openLink('https://www.google.com/search?q='+encodeURIComponent(term||'Google'));reply=term?'Searching Google for '+term+'.':'Opening Google search.'}
-else if(s.includes('maps')||s.includes('map')){openLink('https://maps.google.com');reply='Opening Google Maps.'}
-else if(s.includes('calculator')||s.includes('calculate')){openLink('https://www.google.com/search?q=calculator');reply='Opening calculator.'}
-else if(/\b(hello|hi|hey)\b/.test(s)){reply='Hello! JARVIS systems are online. Give me a command.'}
-else if(s.includes('help')){reply='Try: “What time is it?”, “Open YouTube”, “Open Maps”, or “Search for…” .'}
-setTimeout(()=>addBubble(reply),180)}
+async function handleCommand(raw){const q=raw.trim();if(!q)return;addBubble(q,'user');$('voiceNote').textContent='JARVIS is thinking...';try{const response=await fetch('/api/chat',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({message:q})});const data=await response.json();if(!response.ok)throw new Error(data.error||'AI service unavailable');const reply=data.reply||'I could not generate a response.';addBubble(reply);$('voiceNote').textContent='Gemini response received.';if('speechSynthesis' in window){window.speechSynthesis.cancel();const utterance=new SpeechSynthesisUtterance(reply);utterance.lang=/[\\u0900-\\u097F]/.test(reply)?'hi-IN':'en-IN';utterance.rate=1;window.speechSynthesis.speak(utterance)}}catch(error){const reply='Gemini connection is not ready: '+error.message+'. Please configure GEMINI_API_KEY on the server.';addBubble(reply);$('voiceNote').textContent='Gemini setup required.'}}
 $('chatForm').addEventListener('submit',e=>{e.preventDefault();const v=$('chatInput').value;$('chatInput').value='';handleCommand(v)});
 document.querySelectorAll('[data-action]').forEach(btn=>btn.addEventListener('click',()=>{const a=btn.dataset.action;const urls={youtube:'https://www.youtube.com',google:'https://www.google.com',maps:'https://maps.google.com',calculator:'https://www.google.com/search?q=calculator'};openLink(urls[a]);toast('Opening '+a+'...')}));
 function tick(){$('clock').textContent=new Date().toLocaleTimeString([], {hour:'2-digit',minute:'2-digit',second:'2-digit'})}
