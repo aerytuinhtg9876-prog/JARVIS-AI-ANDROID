@@ -89,6 +89,28 @@ body:before{content:"";position:fixed;inset:0;pointer-events:none;opacity:.16;ba
 <script>
 const $=id=>document.getElementById(id);
 const settingsModal=$('settingsModal');let apiKey=localStorage.getItem('jarvisGeminiApiKey')||'',liveSocket=null,liveReady=false,micActive=false,outputTranscript='',inputTranscript='';
+function saveGeminiApiKey(){
+ const field=$('geminiKeyInput'),status=$('settingsStatus');
+ const candidate=(field.value||'').trim();
+ if(!candidate){status.textContent='Please paste your Gemini API key first.';field.focus();return}
+ if(!/^AIza[0-9A-Za-z_-]{20,}$/.test(candidate)){status.textContent='This key format does not look like a Google Gemini API key. Check the copied key.';field.focus();return}
+ try{
+  localStorage.setItem('jarvisGeminiApiKey',candidate);
+  const stored=localStorage.getItem('jarvisGeminiApiKey');
+  if(stored!==candidate)throw new Error('Key verification failed');
+  apiKey=stored;
+  if(liveSocket){try{liveSocket.close()}catch(e){}liveSocket=null;liveReady=false}
+  field.value='';
+  field.placeholder='API key saved securely on this device';
+  status.textContent='API KEY SAVED ✓ You can now connect to Gemini Live.';
+  toast('Gemini API key saved.');
+ }catch(error){
+  status.textContent='Could not save API key on this device. Please reopen the app and try again.';
+ }
+}
+$('saveGeminiKey').addEventListener('click',saveGeminiApiKey);
+$('geminiKeyInput').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();saveGeminiApiKey()}});
+
 $('settingsOpen').addEventListener('click',()=>{settingsModal.classList.add('open');$('geminiKeyInput').value='';$('geminiKeyInput').placeholder=apiKey?'Saved API key is on this device':'Paste your Gemini API key';$('geminiKeyInput').focus()});$('closeSettings').addEventListener('click',()=>settingsModal.classList.remove('open'));settingsModal.addEventListener('click',e=>{if(e.target===settingsModal)settingsModal.classList.remove('open')});
 const chat=$('chat');function toast(message){const el=$('toast');el.textContent=message;el.classList.add('show');clearTimeout(toast.timer);toast.timer=setTimeout(()=>el.classList.remove('show'),2600)}function addBubble(message,who='bot'){if(!message)return;const b=document.createElement('div');b.className='bubble '+who;b.textContent=message;chat.appendChild(b);chat.scrollTop=chat.scrollHeight}function setStatus(message){$('voiceNote').textContent=message}
 function connectGemini(){return new Promise((resolve,reject)=>{if(!apiKey){reject(new Error('Open Settings and add your Gemini API key.'));return}if(liveSocket&&liveSocket.readyState===WebSocket.OPEN&&liveReady){resolve();return}if(liveSocket){try{liveSocket.close()}catch(e){}}liveReady=false;const endpoint='wss://generativelanguage.googleapis.com/ws/google.ai.generativelanguage.v1beta.GenerativeService.BidiGenerateContent?key='+encodeURIComponent(apiKey);const ws=new WebSocket(endpoint);liveSocket=ws;const timeout=setTimeout(()=>{if(!liveReady){try{ws.close()}catch(e){}reject(new Error('Gemini Live connection timed out. Check API key and internet.'))}},18000);
