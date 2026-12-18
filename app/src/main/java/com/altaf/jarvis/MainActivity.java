@@ -53,7 +53,8 @@ public class MainActivity extends Activity {
         public void speak(String text) {
             runOnUiThread(() -> {
                 if (textToSpeech != null && text != null && !text.trim().isEmpty()) {
-                    boolean hindiText = text.codePoints().anyMatch(codePoint -> codePoint >= 0x0900 && codePoint <= 0x097F);\n                    Locale language = hindiText ? new Locale("hi", "IN") : Locale.US;
+                    boolean hindiText = text.codePoints().anyMatch(codePoint -> codePoint >= 0x0900 && codePoint <= 0x097F);
+                    Locale language = hindiText ? new Locale("hi", "IN") : Locale.US;
                     textToSpeech.setLanguage(language);
                     textToSpeech.speak(text, TextToSpeech.QUEUE_FLUSH, null, "jarvis_reply");
                 }
