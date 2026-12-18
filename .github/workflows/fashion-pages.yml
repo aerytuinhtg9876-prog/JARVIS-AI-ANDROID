@@ -4,6 +4,7 @@ on:
     branches: [main]
     paths:
       - 'fashion-demo/**'
+      - 'anime-avatar/**'
       - '.github/workflows/fashion-pages.yml'
   workflow_dispatch:
 permissions:
@@ -26,10 +27,15 @@ jobs:
         uses: actions/configure-pages@v5
         with:
           enablement: true
+      - name: Assemble websites
+        run: |
+          mkdir -p _site/anime-avatar
+          cp -R fashion-demo/. _site/
+          cp -R anime-avatar/. _site/anime-avatar/
       - name: Upload website
         uses: actions/upload-pages-artifact@v3
         with:
-          path: fashion-demo
+          path: _site
       - name: Deploy
         id: deployment
         uses: actions/deploy-pages@v4
