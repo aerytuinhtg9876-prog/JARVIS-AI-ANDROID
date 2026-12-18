@@ -42,6 +42,33 @@ public class JarvisAccessibilityService extends AccessibilityService {
         } finally { root.recycle(); }
         return false;
     }
+    public static boolean clickFirstYouTubeVideo() {
+        JarvisAccessibilityService s = instance;
+        if (s == null) return false;
+        AccessibilityNodeInfo root = s.getRootInActiveWindow();
+        if (root == null) return false;
+        try { return clickVideoRecursive(root); }
+        finally { root.recycle(); }
+    }
+    private static boolean clickVideoRecursive(AccessibilityNodeInfo node) {
+        String id = node.getViewIdResourceName();
+        if (id != null && (id.contains("video_title") || id.contains("video_title_container"))) {
+            AccessibilityNodeInfo p = node;
+            while (p != null) {
+                if (p.isClickable() && p.isEnabled()) return p.performAction(AccessibilityNodeInfo.ACTION_CLICK);
+                p = p.getParent();
+            }
+        }
+        for (int i=0; i<node.getChildCount(); i++) {
+            AccessibilityNodeInfo child = node.getChild(i);
+            if (child != null) {
+                boolean clicked = clickVideoRecursive(child);
+                child.recycle();
+                if (clicked) return true;
+            }
+        }
+        return false;
+    }
     public static boolean setTextInFocusedField(String text) {
         JarvisAccessibilityService s = instance;
         if (s == null) return false;
