@@ -98,21 +98,22 @@ async function saveGeminiApiKey(){
  const field=$('geminiKeyInput'),status=$('settingsStatus'),button=$('saveGeminiKey');
  const candidate=(field.value||'').trim();
  if(!candidate){status.textContent='पहले Gemini API Key डालें।';field.focus();return}
- if(!candidate.startsWith('AIza')||candidate.length<25){status.textContent='यह Gemini API Key सही नहीं लग रही। Google से पूरी API Key कॉपी करके डालें।';field.focus();return}
+ if(candidate.length<10){status.textContent='पूरी API Key डालें।';field.focus();return}
  button.disabled=true;button.textContent='Saving…';status.textContent='API Key सेव हो रही है…';
  try{
   let stored='';
+  localStorage.setItem('jarvisGeminiApiKey',candidate);
   if(window.AndroidAudio&&typeof AndroidAudio.saveGeminiApiKey==='function'){
-   if(!AndroidAudio.saveGeminiApiKey(candidate))throw new Error('फोन में API Key सेव नहीं हो पाई।');
+   const saved=AndroidAudio.saveGeminiApiKey(candidate);
+   if(saved!==true)throw new Error('Android फोन की स्टोरेज ने सेव करने की पुष्टि नहीं की।');
    stored=AndroidAudio.getGeminiApiKey()||'';
   }else{
-   localStorage.setItem('jarvisGeminiApiKey',candidate);
    stored=localStorage.getItem('jarvisGeminiApiKey')||'';
   }
-  if(stored!==candidate)throw new Error('सेव की पुष्टि नहीं हो पाई।');
+  if(stored!==candidate||localStorage.getItem('jarvisGeminiApiKey')!==candidate)throw new Error('सेव की पुष्टि नहीं हो पाई।');
   apiKey=stored;
-  field.value='';
-  field.placeholder='API Key इस फोन में सेव है';
+  field.value=candidate;
+  field.placeholder='API Key सेव है — यहाँ बदली भी जा सकती है';
   status.textContent='API KEY SAVED ✓ अब Gemini से कनेक्ट हो रहा है…';
   toast('API Key सेव हो गई। कनेक्ट हो रहा है…');
   if(liveSocket){try{liveSocket.close()}catch(e){}liveSocket=null;liveReady=false}
@@ -136,14 +137,14 @@ async function saveGeminiApiKey(){
 $('saveGeminiKey').addEventListener('click',saveGeminiApiKey);
 $('geminiKeyInput').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();saveGeminiApiKey()}});
 
-$('settingsOpen').addEventListener('click',()=>{settingsModal.classList.add('open');$('geminiKeyInput').value='';$('geminiKeyInput').placeholder=apiKey?'Saved API key is on this device':'Paste your Gemini API key';$('geminiKeyInput').focus()});$('closeSettings').addEventListener('click',()=>settingsModal.classList.remove('open'));settingsModal.addEventListener('click',e=>{if(e.target===settingsModal)settingsModal.classList.remove('open')});
+$('settingsOpen').addEventListener('click',()=>{apiKey=readSavedGeminiKey();settingsModal.classList.add('open');$('geminiKeyInput').value=apiKey||'';$('geminiKeyInput').placeholder=apiKey?'Saved API key is on this device':'Paste your Gemini API key';$('settingsStatus').textContent=apiKey?'पहले से सेव API Key मिली। Save & Connect दबाएँ।':'';$('geminiKeyInput').focus()});$('closeSettings').addEventListener('click',()=>settingsModal.classList.remove('open'));settingsModal.addEventListener('click',e=>{if(e.target===settingsModal)settingsModal.classList.remove('open')});
 const chat=$('chat');function toast(message){const el=$('toast');el.textContent=message;el.classList.add('show');clearTimeout(toast.timer);toast.timer=setTimeout(()=>el.classList.remove('show'),2600)}function addBubble(message,who='bot'){if(!message)return;const b=document.createElement('div');b.className='bubble '+who;b.textContent=message;chat.appendChild(b);chat.scrollTop=chat.scrollHeight}function setStatus(message){$('voiceNote').textContent=message}
 function connectGemini(){return new Promise((resolve,reject)=>{if(!apiKey){reject(new Error('Open Settings and add your Gemini API key.'));return}if(liveSocket&&liveSocket.readyState===WebSocket.OPEN&&liveReady){resolve();return}if(liveSocket){try{liveSocket.close()}catch(e){}}liveReady=false;const endpoint='wss://generativelanguage.googleapis.com/ws/google.ai.generativelanguage.v1beta.GenerativeService.BidiGenerateContent?key='+encodeURIComponent(apiKey);const ws=new WebSocket(endpoint);liveSocket=ws;const timeout=setTimeout(()=>{if(!liveReady){try{ws.close()}catch(e){}reject(new Error('Gemini Live connection timed out. Check API key and internet.'))}},18000);
 ws.onopen=()=>ws.send(JSON.stringify({setup:{model:'models/gemini-4-live',generationConfig:{responseModalities:['AUDIO'],speechConfig:{voiceConfig:{prebuiltVoiceConfig:{voiceName:'Aoede'}}}},systemInstruction:{parts:[{text:'You are JARVIS, a friendly personal voice assistant. Speak naturally and clearly. Understand and reply in Hindi, Hinglish, or English according to the user. Keep spoken answers concise unless asked for detail. Never claim to have completed actions you cannot perform.'}]},inputAudioTranscription:{},outputAudioTranscription:{}}}));
 ws.onmessage=event=>{let msg;try{msg=JSON.parse(event.data)}catch(e){return}if(msg.error){clearTimeout(timeout);if(!liveReady)reject(new Error(msg.error.message||'Gemini Live rejected the connection.'));setStatus('Gemini error: '+(msg.error.message||'connection error'));return}if(msg.setupComplete){liveReady=true;clearTimeout(timeout);$('systemStatus').textContent='GEMINI LIVE READY';$('voiceEngine').textContent='Gemini Live Audio';$('connection').textContent='Connected';resolve();return}const content=msg.serverContent||{};if(content.interrupted){if(window.AndroidAudio)AndroidAudio.stopPlayback();outputTranscript=''}if(content.inputTranscription&&content.inputTranscription.text)inputTranscript+=content.inputTranscription.text;if(content.outputTranscription&&content.outputTranscription.text)outputTranscript+=content.outputTranscription.text;const parts=content.modelTurn&&content.modelTurn.parts?content.modelTurn.parts:[];for(const part of parts){if(part.inlineData&&part.inlineData.data&&window.AndroidAudio)AndroidAudio.playAudio(part.inlineData.data)}if(content.turnComplete){if(outputTranscript.trim())addBubble(outputTranscript.trim(),'bot');if(inputTranscript.trim())runLocalCommand(inputTranscript.trim());outputTranscript='';inputTranscript='';setStatus('Gemini Live is listening.')}};
 ws.onerror=()=>{clearTimeout(timeout);if(!liveReady)reject(new Error('Could not reach Gemini Live. Check internet and API key permissions.'))};ws.onclose=()=>{clearTimeout(timeout);liveReady=false;if(liveSocket===ws){$('systemStatus').textContent='LIVE DISCONNECTED';$('voiceEngine').textContent='Disconnected';if(micActive){stopMicrophone();setStatus('Gemini connection closed. Reconnect in Settings.')}}};})}
 function sendAudio(base64){if(liveSocket&&liveReady&&liveSocket.readyState===WebSocket.OPEN)liveSocket.send(JSON.stringify({realtimeInput:{audio:{mimeType:'audio/pcm;rate=16000',data:base64}}}))}window.onNativeAudioChunk=base64=>{if(micActive)sendAudio(base64)};window.onNativeMicReady=()=>{micActive=true;$('micButton').classList.add('listening');$('core').classList.add('listening');$('systemStatus').textContent='LISTENING TO YOU';setStatus('Phone microphone is streaming to Gemini Live. Speak naturally.')};window.onNativeAudioError=message=>{setStatus(message);micActive=false;$('micButton').classList.remove('listening');$('core').classList.remove('listening')};
-let micStarting=false;async function startMicrophone(){if(micActive){stopMicrophone();return}if(micStarting)return;micStarting=true;try{if(!window.AndroidAudio)throw new Error('Native microphone bridge is missing. Rebuild the APK.');setStatus('Connecting directly to Gemini Live…');await connectGemini();setStatus('Starting phone microphone…');AndroidAudio.startRecording()}catch(error){setStatus(error.message||'Could not start microphone.');toast(error.message||'Microphone error')}finally{micStarting=false}}
+let micStarting=false;async function startMicrophone(){if(micActive){stopMicrophone();return}if(micStarting)return;micStarting=true;try{apiKey=readSavedGeminiKey()||apiKey;if(!apiKey)throw new Error('Settings में Gemini API Key सेव करें, फिर माइक दबाएँ।');if(!window.AndroidAudio)throw new Error('Native microphone bridge is missing. Rebuild the APK.');setStatus('Connecting directly to Gemini Live…');await connectGemini();setStatus('Starting phone microphone…');AndroidAudio.startRecording()}catch(error){setStatus(error.message||'Could not start microphone.');toast(error.message||'Microphone error')}finally{micStarting=false}}
 function stopMicrophone(){micActive=false;if(window.AndroidAudio){AndroidAudio.stopRecording();AndroidAudio.stopPlayback()}if(liveSocket&&liveReady)liveSocket.send(JSON.stringify({realtimeInput:{audioStreamEnd:true}}));$('micButton').classList.remove('listening');$('core').classList.remove('listening');$('systemStatus').textContent='GEMINI LIVE READY';setStatus('Microphone off. Gemini connection is ready.')}$('micButton').addEventListener('click',startMicrophone);
 function runLocalCommand(raw){
  const q=raw.trim(),n=q.toLowerCase();
