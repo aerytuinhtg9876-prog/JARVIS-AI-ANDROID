@@ -8,6 +8,7 @@ import android.os.Bundle;
 import android.speech.RecognitionListener;
 import android.speech.RecognizerIntent;
 import android.speech.SpeechRecognizer;
+import android.speech.tts.TextToSpeech;
 import android.webkit.JavascriptInterface;
 import android.webkit.WebChromeClient;
 import android.webkit.WebView;
@@ -20,6 +21,7 @@ public class MainActivity extends Activity {
     private static final int AUDIO_PERMISSION_REQUEST = 41;
     private WebView webView;
     private SpeechRecognizer speechRecognizer;
+    private TextToSpeech textToSpeech;
     private boolean waitingForPermission = false;
 
     @Override
@@ -28,6 +30,7 @@ public class MainActivity extends Activity {
         getWindow().setStatusBarColor(android.graphics.Color.rgb(5, 11, 21));
         getWindow().setNavigationBarColor(android.graphics.Color.rgb(5, 11, 21));
 
+        textToSpeech = new TextToSpeech(this, status -> { if (status == TextToSpeech.SUCCESS) textToSpeech.setLanguage(new Locale("hi", "IN")); });
         webView = new WebView(this);
         webView.setBackgroundColor(android.graphics.Color.rgb(5, 11, 21));
         webView.getSettings().setJavaScriptEnabled(true);
@@ -45,6 +48,17 @@ public class MainActivity extends Activity {
         @JavascriptInterface
         public void startListening() {
             runOnUiThread(() -> beginSpeechRecognition());
+        }
+
+        @JavascriptInterface
+        public void speak(String text) {
+            runOnUiThread(() -> {
+                if (textToSpeech != null && text != null && !text.trim().isEmpty()) {
+                    Locale language = text.matches("(?s).*[\\\\u0900-\\\\u097F].*") ? new Locale("hi", "IN") : Locale.US;
+                    textToSpeech.setLanguage(language);
+                    textToSpeech.speak(text, TextToSpeech.QUEUE_FLUSH, null, "jarvis_reply");
+                }
+            });
         }
     }
 
@@ -124,6 +138,7 @@ public class MainActivity extends Activity {
     @Override
     protected void onDestroy() {
         if (speechRecognizer != null) speechRecognizer.destroy();
+        if (textToSpeech != null) { textToSpeech.stop(); textToSpeech.shutdown(); }
         if (webView != null) {
             webView.removeJavascriptInterface("AndroidSpeech");
             webView.destroy();
