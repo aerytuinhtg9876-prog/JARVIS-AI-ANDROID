@@ -164,6 +164,80 @@ public class MainActivity extends Activity {
                 catch (Exception e) { sendJs("window.onNativeActionResult && window.onNativeActionResult('Could not open system settings');"); }
             });
         }
+        @JavascriptInterface public void openAccessibilitySettings() {
+            runOnUiThread(() -> { try { startActivity(new Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)); } catch (Exception e) { sendJs("window.onNativeActionResult && window.onNativeActionResult('Accessibility settings could not be opened');"); } });
+        }
+        @JavascriptInterface public void openOverlaySettings() {
+            runOnUiThread(() -> { try { Intent i = new Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:" + getPackageName())); startActivity(i); } catch (Exception e) { sendJs("window.onNativeActionResult && window.onNativeActionResult('Overlay settings could not be opened');"); } });
+        }
+        @JavascriptInterface public void requestContactsPermission() {
+            runOnUiThread(() -> { if (checkSelfPermission(Manifest.permission.READ_CONTACTS) != PackageManager.PERMISSION_GRANTED) requestPermissions(new String[]{Manifest.permission.READ_CONTACTS}, 42); });
+        }
+        @JavascriptInterface public String getPhoneControlStatus() {
+            boolean contacts = checkSelfPermission(Manifest.permission.READ_CONTACTS) == PackageManager.PERMISSION_GRANTED;
+            boolean mic = checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED;
+            boolean overlay = android.os.Build.VERSION.SDK_INT < 23 || Settings.canDrawOverlays(MainActivity.this);
+            boolean accessibility = JarvisAccessibilityService.isEnabled();
+            return "{\\"accessibility\\":"+accessibility+",\\"overlay\\":"+overlay+",\\"contacts\\":"+contacts+",\\"mic\\":"+mic+"}";
+        }
+        @JavascriptInterface public void performPhoneAction(String action) {
+            runOnUiThread(() -> {
+                String a = action == null ? "" : action.toLowerCase().trim();
+                boolean ok;
+                switch (a) {
+                    case "back": ok = JarvisAccessibilityService.global(android.accessibilityservice.AccessibilityService.GLOBAL_ACTION_BACK); break;
+                    case "home": ok = JarvisAccessibilityService.global(android.accessibilityservice.AccessibilityService.GLOBAL_ACTION_HOME); break;
+                    case "recents": ok = JarvisAccessibilityService.global(android.accessibilityservice.AccessibilityService.GLOBAL_ACTION_RECENTS); break;
+                    case "scroll": ok = JarvisAccessibilityService.scroll(true); break;
+                    case "scroll up": ok = JarvisAccessibilityService.scroll(false); break;
+                    default: ok = JarvisAccessibilityService.clickText(action); break;
+                }
+                sendJs("window.onNativeActionResult && window.onNativeActionResult(" + (ok ? "'Action completed'" : "'Phone Control चालू नहीं है या स्क्रीन पर कंट्रोल नहीं मिला। Accessibility permission जाँचें।'") + ");");
+            });
+        }
+        @JavascriptInterface public void sendWhatsAppToContact(String contactName, String message) {
+            runOnUiThread(() -> {
+                String name = contactName == null ? "" : contactName.trim();
+                String body = message == null ? "" : message.trim();
+                if (name.isEmpty() || body.isEmpty()) { sendJs("window.onNativeActionResult && window.onNativeActionResult('नाम और संदेश दोनों चाहिए।');"); return; }
+                if (checkSelfPermission(Manifest.permission.READ_CONTACTS) != PackageManager.PERMISSION_GRANTED) {
+                    requestPermissions(new String[]{Manifest.permission.READ_CONTACTS}, 42);
+                    sendJs("window.onNativeActionResult && window.onNativeActionResult('Contacts permission दें, फिर कमांड दोहराएँ।');"); return;
+                }
+                String number = null;
+                android.database.Cursor c = null;
+                try {
+                    c = getContentResolver().query(android.provider.ContactsContract.CommonDataKinds.Phone.CONTENT_URI,
+                        new String[]{android.provider.ContactsContract.CommonDataKinds.Phone.NUMBER},
+                        android.provider.ContactsContract.CommonDataKinds.Phone.DISPLAY_NAME + " LIKE ?",
+                        new String[]{"%" + name + "%"}, null);
+                    if (c != null && c.moveToFirst()) number = c.getString(0);
+                } catch (Exception ignored) { } finally { if (c != null) c.close(); }
+                if (number != null) {
+                    String digits = number.replaceAll("[^0-9]", "");
+                    if (digits.length() == 10) digits = "91" + digits;
+                    try { startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse("https://wa.me/" + digits + "?text=" + Uri.encode(body)))); sendJs("window.onNativeActionResult && window.onNativeActionResult('WhatsApp खुल गया है। संदेश जाँचकर Send दबाएँ।');"); }
+                    catch (Exception e) { sendJs("window.onNativeActionResult && window.onNativeActionResult('WhatsApp नहीं खुल पाया।');"); }
+                } else if (JarvisAccessibilityService.prepareWhatsAppMessage(name, body)) {
+                    try { startActivity(getPackageManager().getLaunchIntentForPackage("com.whatsapp")); sendJs("window.onNativeActionResult && window.onNativeActionResult('WhatsApp में संपर्क खोजने की कोशिश हो रही है। संदेश भेजने से पहले जाँचें।');"); }
+                    catch (Exception e) { sendJs("window.onNativeActionResult && window.onNativeActionResult('WhatsApp इंस्टॉल नहीं है या खुल नहीं पाया।');"); }
+                } else sendJs("window.onNativeActionResult && window.onNativeActionResult('संपर्क नहीं मिला। Contacts में नंबर सेव करें और Accessibility चालू करें।');");
+            });
+        }
+        @JavascriptInterface public void launchInstalledApp(String appName) {
+            runOnUiThread(() -> {
+                String wanted = appName == null ? "" : appName.trim().toLowerCase();
+                android.content.Intent main = new android.content.Intent(android.content.Intent.ACTION_MAIN, null);
+                main.addCategory(android.content.Intent.CATEGORY_LAUNCHER);
+                for (android.content.pm.ResolveInfo info : getPackageManager().queryIntentActivities(main, 0)) {
+                    CharSequence label = info.loadLabel(getPackageManager());
+                    if (label != null && label.toString().toLowerCase().contains(wanted)) {
+                        try { startActivity(getPackageManager().getLaunchIntentForPackage(info.activityInfo.packageName)); return; } catch (Exception ignored) { }
+                    }
+                }
+                sendJs("window.onNativeActionResult && window.onNativeActionResult('इस नाम का इंस्टॉल्ड ऐप नहीं मिला।');");
+            });
+        }
         @JavascriptInterface public void dialNumber(String phone) {
             runOnUiThread(() -> {
                 String number = phone == null ? "" : phone.replaceAll("[^0-9+]", "");
