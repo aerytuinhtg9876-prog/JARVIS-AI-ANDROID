@@ -4,6 +4,7 @@ import android.Manifest;
 import android.app.Activity;
 import android.content.pm.PackageManager;
 import android.content.Intent;
+import android.content.SharedPreferences;
 import android.net.Uri;
 import android.provider.Settings;
 import android.media.AudioAttributes;
@@ -59,6 +60,15 @@ public class MainActivity extends Activity {
     private class AndroidAudioBridge {
         @JavascriptInterface public void startRecording() {
             runOnUiThread(() -> beginAudioCapture());
+        }
+        @JavascriptInterface public boolean saveGeminiApiKey(String key) {
+            if (key == null || key.trim().isEmpty()) return false;
+            SharedPreferences prefs = getSharedPreferences("jarvis_private_settings", MODE_PRIVATE);
+            return prefs.edit().putString("gemini_api_key", key.trim()).commit();
+        }
+        @JavascriptInterface public String getGeminiApiKey() {
+            SharedPreferences prefs = getSharedPreferences("jarvis_private_settings", MODE_PRIVATE);
+            return prefs.getString("gemini_api_key", "");
         }
         @JavascriptInterface public void stopRecording() {
             stopAudioCapture();
