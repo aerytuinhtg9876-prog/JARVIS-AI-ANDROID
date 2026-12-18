@@ -56,12 +56,16 @@ body:before{content:"";position:fixed;inset:0;pointer-events:none;opacity:.16;ba
  <div class="mic-hint">Tap to speak · voice control</div><div class="voice-note" id="voiceNote">Ready when you are.</div>
 </section>
 <section class="panel">
- <div class="panel-head"><div class="panel-title">Quick launch</div><div class="panel-tag">FAST ACCESS / 04</div></div>
+ <div class="panel-head"><div class="panel-title">Quick launch</div><div class="panel-tag">FAST ACCESS / 08</div></div>
  <div class="quick-grid">
   <button class="quick" data-action="youtube"><span class="ico">▶</span><span>YouTube</span></button>
-  <button class="quick" data-action="google"><span class="ico">⌕</span><span>Search</span></button>
+  <button class="quick" data-action="whatsapp"><span class="ico">◉</span><span>WhatsApp</span></button>
+  <button class="quick" data-action="chrome"><span class="ico">⌕</span><span>Chrome</span></button>
   <button class="quick" data-action="maps"><span class="ico">⌖</span><span>Maps</span></button>
-  <button class="quick" data-action="calculator"><span class="ico">▦</span><span>Calculator</span></button>
+  <button class="quick" data-action="camera"><span class="ico">◎</span><span>Camera</span></button>
+  <button class="quick" data-action="phone"><span class="ico">☎</span><span>Phone</span></button>
+  <button class="quick" data-action="messages"><span class="ico">✉</span><span>Messages</span></button>
+  <button class="quick" data-action="settings"><span class="ico">⚙</span><span>Settings</span></button>
  </div>
 </section>
 <section class="panel">
@@ -84,18 +88,50 @@ body:before{content:"";position:fixed;inset:0;pointer-events:none;opacity:.16;ba
 <div class="toast" id="toast" role="status"></div>
 <script>
 const $=id=>document.getElementById(id);
-const settingsModal=$('settingsModal');let apiKey=localStorage.getItem('jarvisGeminiApiKey')||'',liveSocket=null,liveReady=false,micActive=false,outputTranscript='';
+const settingsModal=$('settingsModal');let apiKey=localStorage.getItem('jarvisGeminiApiKey')||'',liveSocket=null,liveReady=false,micActive=false,outputTranscript='',inputTranscript='';
 $('settingsOpen').addEventListener('click',()=>{settingsModal.classList.add('open');$('geminiKeyInput').value='';$('geminiKeyInput').placeholder=apiKey?'Saved API key is on this device':'Paste your Gemini API key';$('geminiKeyInput').focus()});$('closeSettings').addEventListener('click',()=>settingsModal.classList.remove('open'));settingsModal.addEventListener('click',e=>{if(e.target===settingsModal)settingsModal.classList.remove('open')});
 const chat=$('chat');function toast(message){const el=$('toast');el.textContent=message;el.classList.add('show');clearTimeout(toast.timer);toast.timer=setTimeout(()=>el.classList.remove('show'),2600)}function addBubble(message,who='bot'){if(!message)return;const b=document.createElement('div');b.className='bubble '+who;b.textContent=message;chat.appendChild(b);chat.scrollTop=chat.scrollHeight}function setStatus(message){$('voiceNote').textContent=message}
 function connectGemini(){return new Promise((resolve,reject)=>{if(!apiKey){reject(new Error('Open Settings and add your Gemini API key.'));return}if(liveSocket&&liveSocket.readyState===WebSocket.OPEN&&liveReady){resolve();return}if(liveSocket){try{liveSocket.close()}catch(e){}}liveReady=false;const endpoint='wss://generativelanguage.googleapis.com/ws/google.ai.generativelanguage.v1beta.GenerativeService.BidiGenerateContent?key='+encodeURIComponent(apiKey);const ws=new WebSocket(endpoint);liveSocket=ws;const timeout=setTimeout(()=>{if(!liveReady){try{ws.close()}catch(e){}reject(new Error('Gemini Live connection timed out. Check API key and internet.'))}},18000);
 ws.onopen=()=>ws.send(JSON.stringify({setup:{model:'models/gemini-3.8-live',generationConfig:{responseModalities:['AUDIO'],speechConfig:{voiceConfig:{prebuiltVoiceConfig:{voiceName:'Aoede'}}}},systemInstruction:{parts:[{text:'You are JARVIS, a friendly personal voice assistant. Speak naturally and clearly. Understand and reply in Hindi, Hinglish, or English according to the user. Keep spoken answers concise unless asked for detail. Never claim to have completed actions you cannot perform.'}]},inputAudioTranscription:{},outputAudioTranscription:{}}}));
-ws.onmessage=event=>{let msg;try{msg=JSON.parse(event.data)}catch(e){return}if(msg.error){clearTimeout(timeout);if(!liveReady)reject(new Error(msg.error.message||'Gemini Live rejected the connection.'));setStatus('Gemini error: '+(msg.error.message||'connection error'));return}if(msg.setupComplete){liveReady=true;clearTimeout(timeout);$('systemStatus').textContent='GEMINI LIVE READY';$('voiceEngine').textContent='Gemini Live Audio';$('connection').textContent='Connected';resolve();return}const content=msg.serverContent||{};if(content.interrupted){if(window.AndroidAudio)AndroidAudio.stopPlayback();outputTranscript=''}if(content.outputTranscription&&content.outputTranscription.text)outputTranscript+=content.outputTranscription.text;const parts=content.modelTurn&&content.modelTurn.parts?content.modelTurn.parts:[];for(const part of parts){if(part.inlineData&&part.inlineData.data&&window.AndroidAudio)AndroidAudio.playAudio(part.inlineData.data)}if(content.turnComplete){if(outputTranscript.trim())addBubble(outputTranscript.trim(),'bot');outputTranscript='';setStatus('Gemini Live is listening.')}};
+ws.onmessage=event=>{let msg;try{msg=JSON.parse(event.data)}catch(e){return}if(msg.error){clearTimeout(timeout);if(!liveReady)reject(new Error(msg.error.message||'Gemini Live rejected the connection.'));setStatus('Gemini error: '+(msg.error.message||'connection error'));return}if(msg.setupComplete){liveReady=true;clearTimeout(timeout);$('systemStatus').textContent='GEMINI LIVE READY';$('voiceEngine').textContent='Gemini Live Audio';$('connection').textContent='Connected';resolve();return}const content=msg.serverContent||{};if(content.interrupted){if(window.AndroidAudio)AndroidAudio.stopPlayback();outputTranscript=''}if(content.inputTranscription&&content.inputTranscription.text)inputTranscript+=content.inputTranscription.text;if(content.outputTranscription&&content.outputTranscription.text)outputTranscript+=content.outputTranscription.text;const parts=content.modelTurn&&content.modelTurn.parts?content.modelTurn.parts:[];for(const part of parts){if(part.inlineData&&part.inlineData.data&&window.AndroidAudio)AndroidAudio.playAudio(part.inlineData.data)}if(content.turnComplete){if(outputTranscript.trim())addBubble(outputTranscript.trim(),'bot');if(inputTranscript.trim())runLocalCommand(inputTranscript.trim());outputTranscript='';inputTranscript='';setStatus('Gemini Live is listening.')}};
 ws.onerror=()=>{clearTimeout(timeout);if(!liveReady)reject(new Error('Could not reach Gemini Live. Check internet and API key permissions.'))};ws.onclose=()=>{clearTimeout(timeout);liveReady=false;if(liveSocket===ws){$('systemStatus').textContent='LIVE DISCONNECTED';$('voiceEngine').textContent='Disconnected';if(micActive){stopMicrophone();setStatus('Gemini connection closed. Reconnect in Settings.')}}};})}
 function sendAudio(base64){if(liveSocket&&liveReady&&liveSocket.readyState===WebSocket.OPEN)liveSocket.send(JSON.stringify({realtimeInput:{audio:{mimeType:'audio/pcm;rate=16000',data:base64}}}))}window.onNativeAudioChunk=base64=>{if(micActive)sendAudio(base64)};window.onNativeMicReady=()=>{micActive=true;$('micButton').classList.add('listening');$('core').classList.add('listening');$('systemStatus').textContent='LISTENING TO YOU';setStatus('Listening… speak naturally.')};window.onNativeAudioError=message=>{setStatus(message);micActive=false;$('micButton').classList.remove('listening');$('core').classList.remove('listening')};
 async function startMicrophone(){try{await connectGemini();if(!window.AndroidAudio)throw new Error('Native microphone bridge is missing. Rebuild the APK.');if(micActive){stopMicrophone();return}setStatus('Starting microphone…');AndroidAudio.startRecording()}catch(error){setStatus(error.message||'Could not start microphone.');toast(error.message||'Microphone error')}}
 function stopMicrophone(){micActive=false;if(window.AndroidAudio){AndroidAudio.stopRecording();AndroidAudio.stopPlayback()}if(liveSocket&&liveReady)liveSocket.send(JSON.stringify({realtimeInput:{audioStreamEnd:true}}));$('micButton').classList.remove('listening');$('core').classList.remove('listening');$('systemStatus').textContent='GEMINI LIVE READY';setStatus('Microphone off.')}$('micButton').addEventListener('click',startMicrophone);
-async function handleCommand(raw){const q=raw.trim();if(!q)return;addBubble(q,'user');setStatus('JARVIS is thinking…');try{await connectGemini();liveSocket.send(JSON.stringify({realtimeInput:{text:q}}))}catch(error){addBubble('Gemini Live connection error: '+error.message,'bot');setStatus('Open Settings to check your Gemini API key.')}}$('chatForm').addEventListener('submit',e=>{e.preventDefault();const v=$('chatInput').value;$('chatInput').value='';handleCommand(v)});
-document.querySelectorAll('[data-action]').forEach(btn=>btn.addEventListener('click',()=>{const a=btn.dataset.action;const urls={youtube:'https://www.youtube.com',google:'https://www.google.com',maps:'https://maps.google.com',calculator:'https://www.google.com/search?q=calculator'};window.open(urls[a],'_blank','noopener,noreferrer');toast('Opening '+a+'...')}));function tick(){$('clock').textContent=new Date().toLocaleTimeString([], {hour:'2-digit',minute:'2-digit',second:'2-digit'})}tick();setInterval(tick,1000);$('connection').textContent=navigator.onLine?'Online':'Offline';window.addEventListener('online',()=>{$('connection').textContent='Online'});window.addEventListener('offline',()=>{$('connection').textContent='Offline'});$('voiceEngine').textContent='Gemini Live Audio';if(apiKey)$('settingsStatus').textContent='API key saved on this device.';window.addEventListener('beforeunload',()=>{stopMicrophone();if(liveSocket)liveSocket.close()});
+function runLocalCommand(raw){
+ const q=raw.trim(),n=q.toLowerCase();
+ const say=m=>{addBubble(m,'bot');setStatus(m)};
+ if(/whatsapp|व्हाट्स.?एप/.test(n)){
+  const msgWord=/(?:message|msg|मैसेज|संदेश)/i.exec(q);
+  const phone=/\+?\d[\d\s().-]{8,}\d/.exec(q);
+  if(msgWord){
+   if(!phone){say('WhatsApp message के लिए country code सहित फोन नंबर बोलें।');return true}
+   let number=phone[0].replace(/\D/g,'');if(number.length===10)number='91'+number;
+   const after=q.slice(phone.index+phone[0].length);
+   const token=/(?:message|msg|मैसेज|संदेश)/i.exec(after);
+   let message='';
+   if(token){message=after.slice(token.index+token[0].length).replace(/^\s*(?:bhejo|भेजो|send|करो|करना है)?\s*[:,-]?\s*/i,'').trim();if(!message)message=after.slice(0,token.index).replace(/^\s*(?:ko|को)\s*/i,'').trim()}
+   if(!message){say('कौन-सा message भेजना है? कमांड में message के शब्द भी बोलें।');return true}
+   if(window.AndroidAudio){AndroidAudio.openWhatsApp(number,message);say('WhatsApp खुल रहा है। संदेश पहले से लिखा होगा—भेजने से पहले उसे जाँचकर Send दबाएँ।')}else say('WhatsApp खोलने के लिए नया APK चाहिए।');
+   return true;
+  }
+  if(window.AndroidAudio){AndroidAudio.openApp('whatsapp');say('WhatsApp खोल रहा हूँ।')}return true;
+ }
+ if(/youtube|यूट्यूब/.test(n)){
+  let query=q.replace(/.*?(youtube|यूट्यूब)/i,'').replace(/^(?:पर|पे|में|par|pe|me|on)\s*/i,'').replace(/\b(?:open|kholo|play|chalao|bajao|lagao|search|karo|song|gana|gaana|youtube)\b/gi,'').replace(/(?:खोलो|चलाओ|बजाओ|लगाओ|गाना|गाने|पर|पे|करो|खोजो)/g,'').trim();
+  if(window.AndroidAudio){AndroidAudio.openYoutubeSearch(query);say(query?'YouTube पर '+query+' खोज रहा हूँ।':'YouTube खोल रहा हूँ।')}return true;
+ }
+ const settings=/(wifi|wi-fi|वाई.?फाई|bluetooth|ब्लूटूथ|display|डिस्प्ले|sound settings|आवाज सेटिंग|battery settings|बैटरी सेटिंग)/i.exec(q);
+ if(settings){let k=/wifi|wi-fi|वाई/i.test(settings[0])?'wifi':/bluetooth|ब्लूटूथ/i.test(settings[0])?'bluetooth':/display|डिस्प्ले/i.test(settings[0])?'display':/sound|आवाज/i.test(settings[0])?'sound':'battery';if(window.AndroidAudio)AndroidAudio.openSystemSettings(k);say(k+' settings खोल रहा हूँ।');return true}
+ const dial=/(?:call|phone|कॉल|फोन|डायल)\s*(\+?\d[\d\s-]{8,}\d)/i.exec(q);
+ if(dial){if(window.AndroidAudio)AndroidAudio.dialNumber(dial[1]);say('Dialer खुल रहा है। कॉल करने से पहले नंबर जाँच लें।');return true}
+ const apps=[['youtube',/youtube|यूट्यूब/],['whatsapp',/whatsapp|व्हाट्स.?एप/],['chrome',/chrome|क्रोम/],['maps',/maps|मैप्स|गूगल मैप/],['camera',/camera|कैमरा/],['gmail',/gmail|जीमेल/],['instagram',/instagram|इंस्टाग्राम/],['facebook',/facebook|फेसबुक/],['playstore',/play store|playstore|प्ले स्टोर/],['phone',/phone app|फोन ऐप/],['messages',/messages app|मैसेज ऐप/],['settings',/settings|सेटिंग्स|सेटिंग खोल/]];
+ if(/(?:open|kholo|खोलो|चालू करो|ओपन)/i.test(q)){for(const [app,re] of apps){if(re.test(q)){if(window.AndroidAudio)AndroidAudio.openApp(app);say(app+' खोल रहा हूँ।');return true}}}
+ return false;
+}
+window.onNativeActionResult=message=>{addBubble(message,'bot');setStatus(message)};
+async function handleCommand(raw){const q=raw.trim();if(!q)return;addBubble(q,'user');if(runLocalCommand(q))return;setStatus('JARVIS is thinking…');try{await connectGemini();liveSocket.send(JSON.stringify({realtimeInput:{text:q}}))}catch(error){addBubble('Gemini Live connection error: '+error.message,'bot');setStatus('Open Settings to check your Gemini API key.')}}$('chatForm').addEventListener('submit',e=>{e.preventDefault();const v=$('chatInput').value;$('chatInput').value='';handleCommand(v)});
+document.querySelectorAll('[data-action]').forEach(btn=>btn.addEventListener('click',()=>{const a=btn.dataset.action;if(a==='youtube'&&window.AndroidAudio)AndroidAudio.openYoutubeSearch('');else if(window.AndroidAudio)AndroidAudio.openApp(a);toast('Opening '+a+'...')}));function tick(){$('clock').textContent=new Date().toLocaleTimeString([], {hour:'2-digit',minute:'2-digit',second:'2-digit'})}tick();setInterval(tick,1000);$('connection').textContent=navigator.onLine?'Online':'Offline';window.addEventListener('online',()=>{$('connection').textContent='Online'});window.addEventListener('offline',()=>{$('connection').textContent='Offline'});$('voiceEngine').textContent='Gemini Live Audio';if(apiKey)$('settingsStatus').textContent='API key saved on this device.';window.addEventListener('beforeunload',()=>{stopMicrophone();if(liveSocket)liveSocket.close()});
 </script>
 </body>
 </html>
