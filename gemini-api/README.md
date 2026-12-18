@@ -18,7 +18,11 @@ From this folder:
 
 Keep `.env` private. Never paste the key into `index.html`, GitHub source files, screenshots, or public messages.
 
-## 3. What is connected
+## 3. Enter the key in JARVIS Settings
+
+Start the server and open JARVIS. Tap **Settings** in the top bar, paste your Gemini API key, then tap **Save & Connect**. The browser sends the key to the server's `POST /api/config` endpoint. The key is held in server memory only and is not stored in browser localStorage or written into the repository. If the server restarts, enter the key again. For a permanent production setup, configure `GEMINI_API_KEY` as a server environment secret instead.
+
+## 4. What is connected
 
 - Typed chat messages are sent to the server's `POST /api/chat` endpoint.
 - The browser microphone uses speech recognition when supported; its transcript is sent to the same Gemini endpoint.
