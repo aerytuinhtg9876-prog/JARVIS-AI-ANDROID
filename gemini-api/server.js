@@ -5,7 +5,7 @@ const { GoogleGenAI } = require("@google/genai");
 
 const app = express();
 const PORT = Number(process.env.PORT || 3000);
-const MODEL = process.env.GEMINI_MODEL || "gemini-2.5-flash";
+const MODEL = process.env.GEMINI_MODEL || "gemini-3.8-flash";
 
 app.use(express.json({ limit: "32kb" }));
 app.use(express.static(path.join(__dirname, ".."), {
@@ -27,14 +27,11 @@ app.post("/api/chat", async (req, res) => {
     }
 
     const ai = new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY });
-    const result = await ai.models.generateContent({
+    const interaction = await ai.interactions.create({
       model: MODEL,
-      contents: message,
-      config: {
-        systemInstruction: "You are JARVIS, a helpful, capable personal AI assistant. Reply naturally and clearly. The user may speak Hindi, Hinglish, or English; reply in the same language as the user. Be concise unless more detail is requested. Never claim you performed an external action unless a connected tool actually did it."
-      }
+      input: "You are JARVIS, a helpful personal AI assistant. Reply naturally in the same language as the user (Hindi, Hinglish, or English). Be concise unless more detail is requested. Never claim you performed an external action unless a connected tool actually did it.\\n\\nUser: " + message
     });
-    const reply = result.text || "I could not produce a response. Please try again.";
+    const reply = interaction.output_text || "I could not produce a response. Please try again.";
     return res.json({ reply, model: MODEL });
   } catch (error) {
     console.error("Gemini request failed:", error?.message || error);
