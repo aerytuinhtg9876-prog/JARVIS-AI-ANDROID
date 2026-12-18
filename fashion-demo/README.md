@@ -11,4 +11,4 @@ This repository contains the JARVIS Android project and a separate fashion store
 ### Publish with GitHub Pages
 The workflow `.github/workflows/fashion-pages.yml` deploys the `fashion-demo` folder on pushes. In repository Settings → Pages, choose **GitHub Actions** as the build and deployment source if Pages is not already enabled.
 
-Expected site URL: https://aerytuinhtg9876-prog.github.io/JARVIS-AI-ANDROID/fashion-demo/
+Expected site URL: https://aerytuinhtg9876-prog.github.io/JARVIS-AI-ANDROID/
