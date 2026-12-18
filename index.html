@@ -164,7 +164,7 @@ function phoneAction(action){if(window.AndroidAudio)AndroidAudio.performPhoneAct
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)refreshPhonePermissions()});setTimeout(refreshPhonePermissions,500);
 function runLocalCommand(raw){
  const q=raw.trim(),n=q.toLowerCase();
- const say=m=>{addBubble(m,'bot');setStatus(m)};
+ const say=m=>{addBubble(m,'bot');setStatus(m);if(window.AndroidAudio&&AndroidAudio.speak)AndroidAudio.speak(m)};
  const wm=/(?:whatsapp|व्हाट्स.?एप)\s+(?:par|पर)\s+(.+?)\s+(?:ko|को)\s+(?:(?:message|msg|मैसेज|संदेश)\s+)?(.+?)\s+(?:bhejo|भेजो|send(?: करो)?)/i.exec(q);
  if(wm){if(window.AndroidAudio)AndroidAudio.sendWhatsAppToContact(wm[1].trim(),wm[2].trim());say('WhatsApp में संदेश तैयार है। स्क्रीन पर जाँचकर Send दबाएँ।');return true}
  const yp=/(?:youtube|यूट्यूब)\s+(?:par|पर)\s+(.+?)\s+(?:chalao|चलाओ|bajao|बजाओ|play करो)/i.exec(q);
