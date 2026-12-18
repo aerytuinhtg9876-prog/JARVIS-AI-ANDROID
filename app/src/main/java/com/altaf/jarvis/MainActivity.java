@@ -16,6 +16,8 @@ import android.media.AudioFormat;
 import android.media.AudioRecord;
 import android.media.AudioTrack;
 import android.media.MediaRecorder;
+import android.speech.tts.TextToSpeech;
+import java.util.Locale;
 import android.os.Bundle;
 import android.util.Base64;
 import android.webkit.JavascriptInterface;
@@ -28,6 +30,7 @@ public class MainActivity extends Activity {
     private static final int INPUT_RATE = 16000;
     private static final int OUTPUT_RATE = 24000;
     private WebView webView;
+    private TextToSpeech jarvisTts;
     private AudioRecord audioRecord;
     private AudioTrack audioTrack;
     private AudioManager audioManager;
@@ -43,6 +46,7 @@ public class MainActivity extends Activity {
     @Override protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         audioManager = (AudioManager) getSystemService(AUDIO_SERVICE);
+        jarvisTts = new TextToSpeech(this, status -> { if (status == TextToSpeech.SUCCESS && jarvisTts != null) jarvisTts.setLanguage(new Locale("hi", "IN")); });
         getWindow().setStatusBarColor(android.graphics.Color.rgb(5, 11, 21));
         getWindow().setNavigationBarColor(android.graphics.Color.rgb(5, 11, 21));
         webView = new WebView(this);
@@ -163,6 +167,12 @@ public class MainActivity extends Activity {
                 else intent = new Intent(Settings.ACTION_SETTINGS);
                 try { startActivity(intent); }
                 catch (Exception e) { sendJs("window.onNativeActionResult && window.onNativeActionResult('Could not open system settings');"); }
+            });
+        }
+        @JavascriptInterface public void speak(String text) {
+            runOnUiThread(() -> {
+                if (jarvisTts != null && text != null && !text.trim().isEmpty())
+                    jarvisTts.speak(text, TextToSpeech.QUEUE_FLUSH, null, "jarvis-status");
             });
         }
         @JavascriptInterface public void openAccessibilitySettings() {
@@ -366,6 +376,7 @@ public class MainActivity extends Activity {
         synchronized (this) {
             if (audioTrack != null) { audioTrack.pause(); audioTrack.flush(); audioTrack.release(); audioTrack = null; }
         }
+        if (jarvisTts != null) { jarvisTts.stop(); jarvisTts.shutdown(); jarvisTts = null; }
         if (webView != null) { webView.removeJavascriptInterface("AndroidAudio"); webView.destroy(); }
         super.onDestroy();
     }
