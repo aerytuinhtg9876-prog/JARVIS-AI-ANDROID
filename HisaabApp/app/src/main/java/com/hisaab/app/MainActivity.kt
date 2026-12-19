@@ -77,12 +77,7 @@ private fun HisaabHome(dao: LedgerDao) {
                     Spacer(Modifier.height(26.dp))
                     val infinite = rememberInfiniteTransition(label = "orb")
                     val pulse by infinite.animateFloat(initialValue = .92f, targetValue = 1.06f, animationSpec = infiniteRepeatable(tween(1400, easing = FastOutSlowInEasing), RepeatMode.Reverse), label = "pulse")
-                    Box(Modifier.fillMaxWidth().height(230.dp), contentAlignment = Alignment.Center) {
-                        Box(Modifier.size(174.dp).scale(pulse).background(Brush.linearGradient(listOf(Teal.copy(alpha=.22f), Violet.copy(alpha=.3f))), CircleShape).border(2.dp, Brush.linearGradient(listOf(Teal, Violet)), CircleShape), contentAlignment = Alignment.Center) {
-                            Icon(Icons.Default.Mic, "Voice assistant (coming soon)", tint = Teal, modifier = Modifier.size(62.dp))
-                        }
-                    }
-                    Text("Voice assistant integration is not active in this starter build.", color = Color.Gray, fontSize = 12.sp)
+                    LiveVoiceCard(dao)
                 }
                 "People" -> {
                     Text("Sabhi log", color = Color.White, fontSize = 25.sp, fontWeight = FontWeight.Bold)
@@ -100,7 +95,7 @@ private fun HisaabHome(dao: LedgerDao) {
                     }
                 }
                 "Reminders" -> { Text("Reminders", color = Color.White, fontSize = 25.sp, fontWeight = FontWeight.Bold); Spacer(Modifier.height(10.dp)); Text("Reminder scheduling and WhatsApp automation are not implemented in this starter build.", color = Color.LightGray) }
-                else -> { Text("Settings", color = Color.White, fontSize = 25.sp, fontWeight = FontWeight.Bold); Spacer(Modifier.height(10.dp)); Text("Gemini API key storage, shop profile, export and accessibility setup will be added in the next implementation phase.", color = Color.LightGray) }
+                else -> { Text("Settings", color = Color.White, fontSize = 25.sp, fontWeight = FontWeight.Bold); Spacer(Modifier.height(10.dp)); LiveVoiceSettings() }
             }
         }
     }
