@@ -59,8 +59,9 @@ class LiveVoiceManager(
     }
 
     private fun receive(ws: WebSocket, msg: JSONObject) {
-        if (msg.has("error")) { status(msg.optJSONObject("error")?.optString("message") ?: "API error"); return }
+        if (msg.has("error")) { status("Gemini API error: " + (msg.optJSONObject("error")?.optString("message") ?: msg.optString("error"))); return }
         if (msg.has("setupComplete")) { status("कनेक्ट हो गया — बोलिए"); startMic(); return }
+        if (msg.has("goAway")) { status("Gemini सत्र बंद होने वाला है; दोबारा कनेक्ट करें"); return }
         val server = msg.optJSONObject("serverContent")
         server?.optJSONObject("inputTranscription")?.optString("text")?.takeIf { it.isNotBlank() }?.let { transcript(it,true) }
         server?.optJSONObject("outputTranscription")?.optString("text")?.takeIf { it.isNotBlank() }?.let { transcript(it,false) }
@@ -94,8 +95,14 @@ class LiveVoiceManager(
                 val b=ByteArray(2048)
                 while(active.get()) {
                     val n=recorder?.read(b,0,b.size) ?: -1
-                    if(n>0) socket?.send(JSONObject().put("realtimeInput",JSONObject().put("mediaChunks",JSONArray().put(JSONObject()
-                        .put("mimeType","audio/pcm;rate=16000").put("data",Base64.encodeToString(b.copyOf(n),Base64.NO_WRAP))))).toString())
+                    if(n>0) {
+                        val audio = JSONObject()
+                            .put("mimeType", "audio/pcm;rate=16000")
+                            .put("data", Base64.encodeToString(b, 0, n, Base64.NO_WRAP))
+                        val sent = socket?.send(JSONObject()
+                            .put("realtimeInput", JSONObject().put("audio", audio)).toString()) ?: false
+                        if (!sent) status("माइक ऑडियो भेजा नहीं जा सका — कनेक्शन जाँचें")
+                    }
                 }
             }
         } catch(e: Exception) { status("माइक शुरू नहीं हुआ: ${e.message}"); stop() }
