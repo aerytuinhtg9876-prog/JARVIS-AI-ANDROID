@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#20143e"><title>Pip's Star Garden</title>
+<style>
+:root{color-scheme:dark;--ink:#fff8ff;--pink:#ff8fc8;--gold:#ffd66b}
+*{box-sizing:border-box}body{margin:0;min-height:100svh;background:radial-gradient(ellipse at 50% 0%,#59418b 0,#241942 48%,#15112b 100%);color:var(--ink);font-family:system-ui,-apple-system,Segoe UI,sans-serif;display:grid;place-items:center;padding:14px;overflow-x:hidden}
+.game{width:min(100%,520px);border:1px solid #ffffff25;border-radius:28px;padding:16px;background:#ffffff0c;box-shadow:0 24px 80px #08051680;backdrop-filter:blur(10px)}
+header{display:flex;justify-content:space-between;align-items:center;gap:10px}h1{font-size:clamp(23px,6vw,32px);margin:0;letter-spacing:-1px}.sub{color:#e5d9ffb8;font-size:13px;margin-top:3px}
+.pill{background:#ffffff18;border:1px solid #ffffff22;border-radius:999px;padding:8px 12px;font-weight:750;white-space:nowrap}
+.stats{display:flex;justify-content:space-between;gap:8px;margin:14px 0}.stat{flex:1;text-align:center;background:#ffffff12;border:1px solid #ffffff1c;border-radius:15px;padding:9px}.stat small{display:block;color:#d8c9f5;font-size:11px}.stat b{font-size:21px}
+.arena{position:relative;height:min(62svh,470px);min-height:330px;overflow:hidden;border-radius:22px;border:1px solid #ffffff30;background:linear-gradient(180deg,#6c64a5 0%,#a17eb6 48%,#f2a7c5 100%);touch-action:manipulation;isolation:isolate}
+.arena:before{content:"";position:absolute;inset:0;background:radial-gradient(circle at 20% 20%,#fff9 0 2px,transparent 3px),radial-gradient(circle at 80% 32%,#fff8 0 2px,transparent 3px),radial-gradient(circle at 56% 12%,#fff8 0 1px,transparent 2px);background-size:90px 90px;z-index:-1}
+.moon{position:absolute;right:22px;top:18px;font-size:38px;filter:drop-shadow(0 0 15px #fff8)}
+.ground{position:absolute;bottom:-22px;left:-5%;width:110%;height:85px;background:#668b79;border-radius:50% 50% 0 0}
+.pip{position:absolute;bottom:45px;left:50%;transform:translateX(-50%);font-size:66px;filter:drop-shadow(0 8px 5px #31204455);z-index:3;transition:left .08s linear;user-select:none}
+.item{position:absolute;top:-48px;font-size:31px;line-height:1;cursor:pointer;user-select:none;filter:drop-shadow(0 4px 5px #39234a55);z-index:4}
+.item.star{font-size:34px}.item.cloud{font-size:35px}
+.hint{position:absolute;left:12px;right:12px;top:14px;text-align:center;font-weight:750;text-shadow:0 2px 8px #34204c99;pointer-events:none}
+.overlay{position:absolute;inset:0;background:#21163c9c;display:grid;place-items:center;text-align:center;padding:22px;z-index:8}
+.panel{max-width:310px}.mascot{font-size:68px;line-height:1.2}.panel h2{margin:8px 0;font-size:26px}.panel p{color:#f2e8ff;line-height:1.5;margin:8px 0 17px}
+button{border:0;border-radius:999px;padding:13px 21px;background:linear-gradient(135deg,#ff9acb,#ffc86e);color:#3a2146;font-weight:850;font-size:15px;box-shadow:0 7px 20px #170d2c55;cursor:pointer}button:active{transform:scale(.97)}
+.controls{display:flex;justify-content:center;gap:10px;margin-top:13px;flex-wrap:wrap}.secondary{background:#ffffff18;color:white;border:1px solid #ffffff30;box-shadow:none}
+.note{text-align:center;color:#e3d8f2b8;font-size:12px;margin:12px 4px 2px}
+@media(max-height:700px){.arena{height:54svh;min-height:285px}.game{padding:12px}}
+</style>
+</head>
+<body><main class="game">
+<header><div><h1>🌷 Pip's Star Garden</h1><div class="sub">A tiny, cozy star-catching game</div></div><div class="pill">✦ Dreamy mode</div></header>
+<section class="stats" aria-live="polite"><div class="stat"><small>SCORE</small><b id="score">0</b></div><div class="stat"><small>BEST</small><b id="best">0</b></div><div class="stat"><small>HEARTS</small><b id="lives">💗💗💗</b></div></section>
+<div class="arena" id="arena" aria-label="Game area. Tap falling stars to catch them and avoid clouds."><div class="moon">🌙</div><div class="hint" id="hint">Tap the falling stars ✨ Avoid the storm clouds ☁️</div><div class="ground"></div><div class="pip" id="pip">🐱</div>
+<div class="overlay" id="overlay"><div class="panel"><div class="mascot">🐱🌟</div><h2>Help Pip fill the garden!</h2><p>Tap golden stars to collect them. Watch out for grumpy clouds. You have 3 hearts. Ready?</p><button id="start">Play now ✨</button></div></div></div>
+<div class="controls"><button class="secondary" id="left" aria-label="Move Pip left">← Move</button><button class="secondary" id="right" aria-label="Move Pip right">Move →</button><button class="secondary" id="sound">🔊 Sound on</button></div>
+<div class="note">Tip: tap a star anywhere in the garden. A little game made for a happy break. 💜</div>
+</main>
+<script>
+(()=>{const $=id=>document.getElementById(id),arena=$('arena'),pip=$('pip'),overlay=$('overlay');let score=0,lives=3,best=Number(localStorage.getItem('pipStarBest')||0),running=false,x=50,items=[],last=0,spawn=0,raf=0,sound=true,audio=null;
+$('best').textContent=best;
+function stats(){$('score').textContent=score;$('lives').textContent='💗'.repeat(lives)+'🤍'.repeat(3-lives);$('best').textContent=best}
+function chirp(freq=650){if(!sound)return;try{audio=audio||new(window.AudioContext||window.webkitAudioContext)();let o=audio.createOscillator(),g=audio.createGain();o.connect(g);g.connect(audio.destination);o.frequency.value=freq;g.gain.setValueAtTime(.07,audio.currentTime);g.gain.exponentialRampToValueAtTime(.001,audio.currentTime+.12);o.start();o.stop(audio.currentTime+.13)}catch(e){}}
+function move(v){x=Math.max(8,Math.min(92,x+v));pip.style.left=x+'%'}
+function spawnItem(){let el=document.createElement('div'),cloud=Math.random()<.24;el.className='item '+(cloud?'cloud':'star');el.textContent=cloud?'☁️':(['⭐','🌟','✨'][Math.floor(Math.random()*3)]);let obj={el,y:-48,x:5+Math.random()*90,cloud,done:false};el.style.left=obj.x+'%';arena.appendChild(el);el.addEventListener('pointerdown',e=>{e.stopPropagation();if(!running||obj.done)return;obj.done=true;if(cloud){lives--;chirp(180);el.textContent='💨'}else{score+=10;chirp(820);el.textContent='💖'}stats();el.remove();if(lives<=0)end();});items.push(obj)}
+function frame(t){if(!running)return;let dt=Math.min(34,t-last||16);last=t;spawn+=dt;if(spawn>Math.max(430,930-score*1.4)){spawn=0;spawnItem()}for(let o of items){if(o.done)continue;o.y+=dt*(.105+Math.min(score/900,.12));o.el.style.transform='translateY('+o.y+'px) rotate('+(o.y*.6)+'deg)';if(o.y>arena.clientHeight-105){o.done=true;if(!o.cloud){lives--;stats();chirp(260);if(lives<=0){end();break}}o.el.remove()}}items=items.filter(o=>!o.done);raf=requestAnimationFrame(frame)}
+function start(){cancelAnimationFrame(raf);items.forEach(o=>o.el.remove());items=[];score=0;lives=3;x=50;last=0;spawn=0;pip.style.left='50%';stats();overlay.style.display='none';running=true;raf=requestAnimationFrame(frame)}
+function end(){running=false;cancelAnimationFrame(raf);if(score>best){best=score;localStorage.setItem('pipStarBest',best)}stats();overlay.style.display='grid';overlay.innerHTML='<div class="panel"><div class="mascot">🌸🐱</div><h2>Lovely collecting!</h2><p>You collected <b>'+score+'</b> points. Best score: <b>'+best+'</b>.<br>Want to try again?</p><button id="again">Play again ✨</button></div>';$('again').onclick=start}
+$('start').onclick=start;$('left').onclick=()=>move(-12);$('right').onclick=()=>move(12);$('sound').onclick=()=>{sound=!sound;$('sound').textContent=sound?'🔊 Sound on':'🔇 Sound off';if(sound)chirp()};
+arena.addEventListener('pointerdown',e=>{if(!running)return;let r=arena.getBoundingClientRect();move((e.clientX-r.left<r.width/2)?-8:8)});
+window.addEventListener('keydown',e=>{if(e.key==='ArrowLeft')move(-8);if(e.key==='ArrowRight')move(8);if(e.key===' '&& !running)start()});
+stats();
+})();
+</script></body></html>
