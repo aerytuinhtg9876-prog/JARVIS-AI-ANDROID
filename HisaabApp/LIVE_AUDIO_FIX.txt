@@ -1,0 +1,1 @@
+Live microphone frames now use realtimeInput.audio (PCM 16 kHz mono), replacing deprecated realtimeInput.mediaChunks. The app also checks AudioRecord initialization and reports mic playback/input errors more clearly.
