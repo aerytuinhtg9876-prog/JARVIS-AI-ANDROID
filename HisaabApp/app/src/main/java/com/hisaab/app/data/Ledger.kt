@@ -23,6 +23,9 @@ data class PersonBalance(@Embedded val person: Person, val pending: Double)
 interface LedgerDao {
     @Query("SELECT * FROM people ORDER BY name COLLATE NOCASE") fun people(): Flow<List<Person>>
     @Query("SELECT * FROM people WHERE id = :id") suspend fun person(id: Long): Person?
+    @Query("SELECT * FROM people WHERE name = :name COLLATE NOCASE ORDER BY id LIMIT 1") suspend fun findPersonByName(name: String): Person?
+    @Query("SELECT COALESCE(SUM(CASE WHEN type='CREDIT' THEN amount ELSE -amount END),0) FROM entries WHERE personId=:personId") suspend fun balanceNow(personId: Long): Double
+    @Query("SELECT p.*, COALESCE(SUM(CASE WHEN e.type='CREDIT' THEN e.amount ELSE -e.amount END),0) AS pending FROM people p LEFT JOIN entries e ON e.personId=p.id GROUP BY p.id ORDER BY pending DESC") suspend fun allBalancesNow(): List<PersonBalance>
     @Insert suspend fun insertPerson(person: Person): Long
     @Update suspend fun updatePerson(person: Person)
     @Insert suspend fun insertEntry(entry: LedgerEntry): Long
