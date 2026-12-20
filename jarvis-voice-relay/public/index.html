@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#080d18"><title>Call Jarvis</title>
+<style>
+:root{color-scheme:dark;font-family:system-ui,-apple-system,Segoe UI,sans-serif;background:#080d18;color:#eef4ff}
+*{box-sizing:border-box}body{margin:0;min-height:100vh;display:grid;place-items:center;padding:22px}
+main{width:min(100%,440px);background:#101a2b;border:1px solid #243653;border-radius:24px;padding:26px;box-shadow:0 20px 70px #0008}
+h1{margin:0 0 8px;font-size:30px}p{color:#aabbd5;margin:0 0 24px}
+label{display:block;margin:0 0 8px;color:#b9c9df}input{width:100%;padding:16px;border-radius:13px;border:1px solid #344a6c;background:#091323;color:white;font-size:20px;letter-spacing:3px;text-transform:uppercase}
+button{width:100%;border:0;border-radius:14px;padding:17px;font-size:18px;font-weight:750;margin-top:14px;cursor:pointer}
+#call{background:#16c6df;color:#04121a}#hang{background:#27364e;color:#fff}button:disabled{opacity:.45;cursor:not-allowed}
+#status{margin-top:22px;padding:13px;border-radius:12px;background:#0a1424;color:#b9d9e8;min-height:48px}
+small{display:block;color:#8498b5;margin-top:16px;line-height:1.5}
+</style></head>
+<body><main>
+<h1>Call Jarvis</h1><p>Enter your device pairing code and start a private voice call.</p>
+<label for="code">Pairing code</label><input id="code" maxlength="8" autocomplete="off" placeholder="8 CHAR CODE">
+<label style="display:flex;gap:9px;align-items:center;margin-top:14px"><input id="testMode" type="checkbox" style="width:auto;transform:scale(1.2)"> Test mode (no Firebase / Android)</label>
+<button id="call">Call Jarvis</button><button id="hang" disabled>Hang up</button>
+<div id="status" role="status">Ready</div>
+<small>Allow microphone access when your browser asks. Use HTTPS (Railway provides it).</small>
+</main>
+<script>
+const INPUT_RATE=16000,OUTPUT_RATE=24000;
+const codeInput=document.getElementById('code'),callBtn=document.getElementById('call'),hangBtn=document.getElementById('hang'),statusEl=document.getElementById('status'),testModeInput=document.getElementById('testMode');
+codeInput.value=localStorage.getItem('jarvisPairingCode')||'';
+let ws,micStream,inputContext,outputContext,sourceNode,workletNode,playCursor=0,active=false,callCode='';
+function status(t){statusEl.textContent=t}
+function cleanup(){active=false;try{workletNode?.disconnect();sourceNode?.disconnect()}catch{}try{micStream?.getTracks().forEach(t=>t.stop())}catch{}try{inputContext?.close();outputContext?.close()}catch{}micStream=inputContext=outputContext=sourceNode=workletNode=null;playCursor=0;callBtn.disabled=false;hangBtn.disabled=true}
+function sendControl(type){if(ws?.readyState===WebSocket.OPEN)ws.send(JSON.stringify({type}))}
+async function startAudio(){
+ micStream=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true,autoGainControl:true}});
+ inputContext=new AudioContext();outputContext=new AudioContext();
+ await inputContext.audioWorklet.addModule(URL.createObjectURL(new Blob([`
+ class PcmCapture extends AudioWorkletProcessor{
+ constructor(){super();this.buf=[];this.target=Math.round(${INPUT_RATE}*.03);this.phase=0}
+ process(inputs){const ch=inputs[0]&&inputs[0][0];if(!ch)return true;const ratio=sampleRate/${INPUT_RATE};while(this.phase<ch.length){const s=Math.max(-1,Math.min(1,ch[Math.floor(this.phase)]));this.buf.push(s<0?s*32768:s*32767);this.phase+=ratio;if(this.buf.length>=this.target){const out=new Int16Array(this.buf.length);for(let j=0;j<out.length;j++)out[j]=this.buf[j];this.port.postMessage(out.buffer,[out.buffer]);this.buf=[]}}this.phase-=ch.length;return true}
+ }registerProcessor('pcm-capture',PcmCapture);
+ `],{type:'application/javascript'})));
+ sourceNode=inputContext.createMediaStreamSource(micStream);workletNode=new AudioWorkletNode(inputContext,'pcm-capture');
+ workletNode.port.onmessage=e=>{if(active&&ws?.readyState===WebSocket.OPEN)ws.send(e.data)};sourceNode.connect(workletNode)
+}
+function playPcm(buffer){if(!outputContext)return;const pcm=new Int16Array(buffer.slice(0)),audio=outputContext.createBuffer(1,pcm.length,OUTPUT_RATE),channel=audio.getChannelData(0);for(let i=0;i<pcm.length;i++)channel[i]=pcm[i]/32768;const node=outputContext.createBufferSource();node.buffer=audio;node.connect(outputContext.destination);playCursor=Math.max(playCursor,outputContext.currentTime+.045);node.start(playCursor);playCursor+=audio.duration}
+async function begin(){
+ callCode=codeInput.value.trim().toUpperCase();if(!/^[A-Z0-9]{8}$/.test(callCode)){status('Enter the 8-character pairing code.');return}
+ localStorage.setItem('jarvisPairingCode',callCode);if(!navigator.mediaDevices?.getUserMedia){status('Microphone needs HTTPS and browser permission.');return}
+ callBtn.disabled=true;status('Calling...');
+ try{
+ const response=testModeInput.checked?await fetch('/api/dev/start-test?code='+encodeURIComponent(callCode)):await fetch('/api/call/start',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({pairingCode:callCode})});
+ const result=await response.json();if(!response.ok)throw new Error(result.error||'Could not start call');
+ status(testModeInput.checked?'Test call created. Paste callId into simulator: '+result.callId:'Calling...');
+ ws=new WebSocket(`${location.protocol==='https:'?'wss':'ws'}://${location.host}/ws/caller?callId=${encodeURIComponent(result.callId)}&code=${encodeURIComponent(callCode)}`);ws.binaryType='arraybuffer';
+ ws.onmessage=async e=>{if(typeof e.data!=='string'){playPcm(e.data);return}let msg;try{msg=JSON.parse(e.data)}catch{return}
+ if(msg.type==='ready'){status('Connected');active=true;hangBtn.disabled=false;try{await startAudio()}catch(err){status('Microphone error: '+err.message);sendControl('hangup');cleanup()}}
+ else if(msg.type==='unreachable'){status('Jarvis unreachable');cleanup()}
+ else if(['peer_disconnected','call_ended','hangup'].includes(msg.type)){status('Call ended');cleanup()}
+ else if(msg.type==='status')status(msg.text||'Connected')};
+ ws.onclose=()=>{if(active){status('Call ended');cleanup()}};ws.onerror=()=>{status('Connection error');cleanup()};hangBtn.disabled=false
+ }catch(err){status(err.message);cleanup()}
+}
+function hangup(){sendControl('hangup');try{ws?.close()}catch{}status('Call ended');cleanup()}
+callBtn.addEventListener('click',begin);hangBtn.addEventListener('click',hangup);window.addEventListener('beforeunload',()=>{sendControl('hangup');cleanup()});
+</script></body></html>
