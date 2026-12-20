@@ -193,7 +193,7 @@ server.on('upgrade', (req, socket, head) => {
     const code = url.searchParams.get('code') || '';
     const device = devices.get(code);
     if (!device || !safeEqual(device.deviceSecret, url.searchParams.get('secret') || '')) {
-      socket.write('HTTP/1.1 401 Unauthorized\\r\\n\\r\\n');
+      socket.write('HTTP/1.1 401 Unauthorized\r\n\r\n');
       socket.destroy();
       return;
     }
