@@ -235,7 +235,7 @@ class MainActivity : ComponentActivity() {
             Field("कितने दिन वीडियो न डालूँ तो टोके", days, { days = it.filter(Char::isDigit) }, "3")
             Field("टोकने के बीच न्यूनतम गैप (घंटे)", gap, { gap = it.filter(Char::isDigit) }, "6")
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Text("बातचीत के दौरान लगातार सुनना", color = Color.White, modifier = Modifier.weight(1f))
+                Text("ऑटो अपलोड रिमाइंडर चालू रखें", color = Color.White, modifier = Modifier.weight(1f))
                 Switch(checked = auto, onCheckedChange = { auto = it })
             }
 
