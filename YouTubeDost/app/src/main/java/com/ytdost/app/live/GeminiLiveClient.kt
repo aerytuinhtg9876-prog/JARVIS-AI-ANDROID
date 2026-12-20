@@ -26,8 +26,30 @@ class GeminiLiveClient(private val context:Context,private val prefs:AppPrefs,pr
   ws=http.newWebSocket(Request.Builder().url(url).build(),object:WebSocketListener(){
    override fun onOpen(webSocket:WebSocket,response:Response){
     val contextInfo=runCatching{val s=youtube.stats(true);"Channel ${s.channelName}; subscribers ${s.subscribers}; views ${s.views}; videos ${s.videoCount}; latest video ${s.lastVideo?.title}"} .getOrElse{"YouTube data unavailable. Never invent analytics."}
-    val voice=prefs.get("voice","Puck")
-    val instruction="You are YouTube Dost, a friendly Hindi/Hinglish YouTube growth companion. Keep replies short and practical. Use these real channel stats only when available: $contextInfo. Never invent analytics."
+    val voice = prefs.get("voice", "Puck")
+    val mode = prefs.get("mode", "दोस्ताना")
+    val language = prefs.get("language", "Hinglish")
+    val swearLevel = prefs.getInt("swear_level", 1)
+    val continuous = prefs.getBoolean("auto_talk", true)
+    val personality = when (mode) {
+     "मजाकिया" -> "Be playful, witty and funny; use friendly jokes without humiliating the user."
+     "मोटिवेशन" -> "Be encouraging, energetic and supportive; give practical next steps."
+     "सीरियस" -> "Be calm, direct, respectful and professional; avoid jokes."
+     "रोस्ट" -> "Use friendly roast-style banter and playful teasing, but never target protected traits or genuinely hurt the user."
+     else -> "Act like the user's close, trustworthy friend: warm, casual, caring, natural and supportive."
+    }
+    val languageRule = when (language) {
+     "हिंदी" -> "Speak natural everyday Hindi."
+     "English" -> "Speak clear, casual English."
+     else -> "Speak natural Hindi-English Hinglish, matching the user's words."
+    }
+    val slangRule = when (swearLevel) {
+     0 -> "Use clean language only; no profanity."
+     1 -> "Mild everyday slang is okay occasionally if the user uses it first; keep it friendly."
+     else -> "A little mild, non-targeted profanity may be used in casual banter when it fits the user's tone. Never use slurs, hate speech, threats, sexual harassment, or abusive attacks."
+    }
+    val conversationRule = if (continuous) "Keep a natural back-and-forth conversation, but do not interrupt or speak over the user." else "Answer when the user speaks; do not proactively start new topics or keep prompting."
+    val instruction = "You are YouTube Dost, the user's close AI friend and practical YouTube growth companion. $personality $languageRule $slangRule $conversationRule Keep replies short, natural and useful. Be honest about what you can and cannot do. Use these real channel stats only when available: $contextInfo. Never invent analytics, views, subscribers, uploads or completed actions."
     val setup=JSONObject().put("setup",JSONObject().put("model","models/${prefs.get("live_model",DEFAULT_MODEL)}")
      .put("generationConfig",JSONObject().put("responseModalities",JSONArray().put("AUDIO")).put("speechConfig",JSONObject().put("voiceConfig",JSONObject().put("prebuiltVoiceConfig",JSONObject().put("voiceName",voice)))))
      .put("systemInstruction",JSONObject().put("parts",JSONArray().put(JSONObject().put("text",instruction))))
