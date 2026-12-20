@@ -28,6 +28,7 @@ app.use((req, res, next) => {
 const server = http.createServer(app);
 const wss = new WebSocketServer({ noServer: true, maxPayload: MAX_FRAME_BYTES, perMessageDeflate: false });
 const devices = new Map();
+const listeners = new Map();
 const calls = new Map();
 const rateBuckets = new Map();
 let firebaseMessaging = null;
@@ -164,8 +165,14 @@ async function startCall(req, res, testMode) {
   const call = { callId, pairingCode: code, caller: null, device: null, ready: false, closed: false, createdAt: Date.now() };
   calls.set(callId, call);
   if (!testMode) {
-    try { await sendIncomingCall(device, callId, getServerUrl(req)); }
-    catch (err) { calls.delete(callId); return jsonError(res, 503, err.message || 'FCM could not send the incoming-call notification.'); }
+    const listener = listeners.get(code);
+    if (listener && listener.readyState === WebSocket.OPEN) {
+      sendJson(listener, { type: 'incoming_call', callId });
+    } else {
+      if (listener) listeners.delete(code);
+      try { await sendIncomingCall(device, callId, getServerUrl(req)); }
+      catch { calls.delete(callId); return jsonError(res, 503, 'Jarvis is offline.'); }
+    }
   }
   call.connectTimer = setTimeout(() => {
     if (!call.device && !call.closed) { sendJson(call.caller, { type: 'unreachable' }); clearCall(call, 'unreachable', false); }
@@ -181,6 +188,32 @@ app.get('/api/dev/start-test', (req, res) => {
 app.use(express.static(path.join(__dirname, 'public'), { extensions: ['html'], setHeaders(res) { res.setHeader('Cache-Control', 'no-store'); } }));
 server.on('upgrade', (req, socket, head) => {
   let url; try { url = new URL(req.url, `http://${req.headers.host || 'localhost'}`); } catch { socket.destroy(); return; }
+
+  if (url.pathname === '/ws/listen') {
+    const code = url.searchParams.get('code') || '';
+    const device = devices.get(code);
+    if (!device || !safeEqual(device.deviceSecret, url.searchParams.get('secret') || '')) {
+      socket.write('HTTP/1.1 401 Unauthorized\\r\\n\\r\\n');
+      socket.destroy();
+      return;
+    }
+    wss.handleUpgrade(req, socket, head, ws => {
+      const old = listeners.get(code);
+      if (old && old !== ws) {
+        try { old.close(1000, 'replaced'); } catch {}
+      }
+      listeners.set(code, ws);
+      ws.isAlive = true;
+      ws.on('pong', () => { ws.isAlive = true; });
+      const removeListener = () => {
+        if (listeners.get(code) === ws) listeners.delete(code);
+      };
+      ws.on('close', removeListener);
+      ws.on('error', removeListener);
+    });
+    return;
+  }
+
   const call = calls.get(url.searchParams.get('callId'));
   if (!call || call.closed) { socket.write('HTTP/1.1 404 Not Found\r\n\r\n'); socket.destroy(); return; }
   let role;
@@ -202,7 +235,17 @@ const pingTimer = setInterval(() => {
 }, PING_INTERVAL_MS);
 pingTimer.unref();
 async function boot() {
-  await loadDevices(); initFirebase();
+  await loadDevices();
+  const fixedPairingCode = process.env.FIXED_PAIRING_CODE;
+  const fixedDeviceSecret = process.env.FIXED_DEVICE_SECRET;
+  if (fixedPairingCode && fixedDeviceSecret) {
+    devices.set(fixedPairingCode, {
+      pairingCode: fixedPairingCode,
+      fcmToken: 'standby',
+      deviceSecret: fixedDeviceSecret
+    });
+  }
+  initFirebase();
   server.listen(PORT, HOST, () => console.log(`Jarvis relay listening on ${HOST}:${PORT}`));
 }
 boot().catch(err => { console.error('Startup failed:', err.message); process.exit(1); });
