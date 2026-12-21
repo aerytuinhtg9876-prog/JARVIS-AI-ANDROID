@@ -2,6 +2,7 @@ package com.ytdost.app.ui
 
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
@@ -83,7 +84,7 @@ fun NeonOrb(
         val c = center
         val base = size.minDimension / 2f
         val lv = level
-        val breathe = sin(t * TAU) * 0.035f
+        val breathe = sin((t * TAU).toDouble()).toFloat() * 0.035f
         val pulse = 1f + breathe + lv * 0.20f
         val r = base * 0.56f * pulse
         val second = if (phase == Phase.SPEAKING) Neon.Cyan else Neon.Magenta
@@ -138,11 +139,11 @@ private fun DrawScope.drawWobble(
     val n = 96
     for (i in 0..n) {
         val a = i.toFloat() / n * TAU
-        val wob = 1f + level * 0.11f * sin(a * lobes + dir * t * TAU * 2f) +
-                0.02f * sin(a * 3f - dir * t * TAU)
+        val wob = 1f + level * 0.11f * sin((a * lobes + dir * t * TAU * 2f).toDouble()).toFloat() +
+                0.02f * sin((a * 3f - dir * t * TAU).toDouble()).toFloat()
         val rr = radius * wob
-        val x = c.x + rr * cos(a)
-        val y = c.y + rr * sin(a)
+        val x = c.x + rr * cos(a.toDouble()).toFloat()
+        val y = c.y + rr * sin(a.toDouble()).toFloat()
         if (i == 0) path.moveTo(x, y) else path.lineTo(x, y)
     }
     path.close()
