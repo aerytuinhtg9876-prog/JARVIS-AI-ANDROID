@@ -1,16 +1,29 @@
 # ALTAF AI HEADQUARTERS
 
-A responsive CEO command-center UI prototype for Altaf's planned AI workforce.
+A mobile-friendly CEO command center for Altaf's AI specialist team.
 
-## Included in Phase 1
-- Premium dark corporate dashboard
-- CEO profile and five specialist agent cards
-- Command desk with quick prompts
-- Activity log and task counter
-- Responsive mobile layout
+## Phase 2 features
+- Responsive corporate dashboard with CEO profile and five specialist agents.
+- Agent selection and automatic routing for common task types.
+- Gemini API-powered command desk: submit Hindi or English instructions and receive an agent response.
+- Local activity log, result panel and copy action.
+- API key and model settings stored in this browser's local storage.
 
-## Important
-This is currently a **front-end demo**. The command desk records tasks in the browser only. It does not yet call an AI model, access Instagram/YouTube, send messages, or run autonomous agents. Those capabilities require separately configured model/API connections, permissions, and backend services.
+## Run it
+Open `index.html` in a modern browser, or publish this folder as a static website (for example with GitHub Pages).
 
-## Preview
-Open `index.html` in a browser, or enable GitHub Pages for this folder/repository if desired.
+1. Open **AI Settings**.
+2. Create or obtain a Gemini API key from Google AI Studio.
+3. Paste the key, select a supported model and save.
+4. Select an agent or leave automatic routing on.
+5. Type a command in Hindi or English and press **RUN COMMAND**.
+
+## Security and limits
+- The API key is stored in local storage on the current browser/device and is sent directly from that browser to Google's Gemini API. Do not save it on a shared/public device. Clear it from AI Settings when no longer needed.
+- Google controls API access, model availability, quotas and any billing. The dashboard does not promise free or unlimited API usage.
+- This is an AI drafting/planning assistant, not yet an autonomous social-media operator. It does not log in to Instagram/YouTube, publish posts, send DMs, read inboxes, or modify channel settings. Those actions require separately configured official integrations, OAuth permissions and server-side safeguards.
+- The activity log and request counter are browser-session UI state and are not a central multi-user database.
+- Do not paste passwords, private customer data or other sensitive information into prompts.
+
+## Project safety
+Built on the `altaf-ai-headquarters` branch. Existing `main` branch and Jarvis call/server code were not changed for this project.
